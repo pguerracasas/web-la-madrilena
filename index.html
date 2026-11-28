@@ -2,24 +2,140 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>La Madrileña · Panadería en Vigo desde 1874</title>
-  <meta name="description" content="Panadería y pastelería artesana en Vigo desde 1874. Tiendas en Churruca y Rosalía de Castro.">
-  <meta name="theme-color" content="#f6efe4">
+  <meta name="description" content="Panadería y pastelería artesana en Vigo desde 1874. Reserva la carta del finde y recógela en Churruca o en Rosalía de Castro.">
+  <meta name="theme-color" content="#1f1712">
   <link rel="icon" href="images/icono.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+  <link rel="preload" as="image" type="image/webp" href="images/bandeja-milhojas-960.webp"
+        imagesrcset="images/bandeja-milhojas-480.webp 480w, images/bandeja-milhojas-960.webp 960w, images/bandeja-milhojas-1600.webp 1600w" imagesizes="100vw" fetchpriority="high">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/inicio.css">
   <script type="module" src="js/paginas/inicio.js"></script>
 </head>
-<body>
+<body data-cabecera="transparente">
   <main id="contenido">
-    <section class="intro contenedor">
-      <p class="mono">Vigo · Est. 1874 · Churruca · Rosalía</p>
-      <h1>El dulce de <i>los domingos</i>,<br> desde 1874.</h1>
-      <p class="lead">Milhojas, cañitas y empanada del obrador de Churruca. Resérvalo el jueves, recógelo el finde.</p>
+
+    <!-- 1 · Portada -->
+    <section class="portada" aria-labelledby="titular">
+      <div class="portada__fondo" data-foto="portada"></div>
+      <div class="portada__interior contenedor">
+        <div class="portada__meta mono">
+          <p>Vigo · Est. 1874<br>Churruca · Rosalía</p>
+          <p class="portada__estado" aria-live="polite"></p>
+        </div>
+        <h1 id="titular" class="portada__titular">El dulce de <i>los domingos</i>,<br> desde 1874.</h1>
+        <p class="portada__entrada">Milhojas, cañitas y empanada del obrador de Churruca. Resérvalo el jueves, recógelo el finde.</p>
+        <p class="portada__horno pildora pildora--vidrio" hidden></p>
+        <div class="portada__pie">
+          <img class="portada__logo" src="images/logo-blanco.png" alt="La Madrileña" width="978" height="403">
+          <div class="portada__acciones">
+            <a class="btn" href="encargos.html#carta">Reservar mi finde</a>
+            <a class="btn btn--claro" href="club.html">Unirme al Club 1874</a>
+          </div>
+        </div>
+      </div>
     </section>
+
+    <!-- 2 · Carta del finde -->
+    <section class="carta seccion" id="carta" aria-labelledby="carta-titulo">
+      <div class="contenedor">
+        <header class="cabeza aparece">
+          <p class="mono cabeza__etiqueta"><span class="carta__ventana">La carta del finde</span></p>
+          <h2 id="carta-titulo">La carta <i>del finde</i>.</h2>
+          <p class="lead">Elige entre semana y recógelo el sábado o el domingo en Churruca o en Rosalía. Te lo guardamos hasta las 13:00 del día de recogida.</p>
+        </header>
+        <div class="carta__pieza"></div>
+      </div>
+      <div class="vitrina aparece">
+        <ul class="vitrina__lista" aria-label="La carta del finde"></ul>
+      </div>
+      <div class="contenedor carta__pie">
+        <p class="vitrina__pista mono" aria-hidden="true">Desliza para ver más <span>→</span></p>
+        <a class="btn btn--sec" href="encargos.html#carta">Ver la carta y reservar</a>
+      </div>
+    </section>
+
+    <!-- 3 · Club 1874 -->
+    <section class="club seccion" aria-labelledby="club-titulo">
+      <div class="contenedor club__rejilla">
+        <div class="club__texto aparece">
+          <p class="mono">Club 1874 · gratis</p>
+          <h2 id="club-titulo">8 especialidades.<br> Un <i>pasaporte</i>.</h2>
+          <p class="lead">Prueba la casa entera y ve sellando tu pasaporte en el mostrador. Al hacerte socio, la primera cañita la ponemos nosotros.</p>
+          <p class="acciones"><a class="btn" href="club.html">Unirme al Club 1874</a></p>
+        </div>
+        <div class="pasaporte aparece">
+          <div class="pasaporte__cabeza">
+            <p class="pasaporte__titulo">Pasaporte 1874</p>
+            <p class="mono pasaporte__cuenta">2 de 8</p>
+          </div>
+          <ul class="club__sellos" aria-label="Las 8 especialidades del pasaporte"></ul>
+          <p class="pasaporte__nota">Así se ve cuando ya has probado dos.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 · La casa desde 1874 -->
+    <section class="casa seccion" aria-labelledby="casa-titulo">
+      <div class="contenedor">
+        <div class="casa__intro">
+          <header class="cabeza aparece">
+            <p class="mono">Nuestra historia</p>
+            <h2 id="casa-titulo">La casa <i>desde 1874</i>.</h2>
+          </header>
+          <div class="casa__historia aparece">
+            <p class="casa__capitular">La Madrileña abrió sus puertas en 1874, en el centro de Vigo, de la mano de la familia Reboreda. Con los años, la casa pasó a la familia Carballo, y hoy la lleva Samuel Carballo Vivero.</p>
+            <p>Lo seguimos haciendo todo en nuestro obrador de Churruca, con el horno de pisos de siempre, y lo vendemos en nuestras dos tiendas.</p>
+          </div>
+        </div>
+        <ol class="casa__linea aparece" aria-label="De 1874 a hoy">
+          <li><span class="mono">1874</span><b>Familia Reboreda</b><span>Abre La Madrileña en el centro de Vigo.</span></li>
+          <li><span class="mono">Después</span><b>Familia Carballo</b><span>La casa pasa a la familia Carballo.</span></li>
+          <li><span class="mono">Hoy</span><b>Samuel Carballo Vivero</b><span>Obrador propio en Churruca y dos tiendas.</span></li>
+        </ol>
+        <div class="casa__fotos">
+          <figure class="casa__foto casa__foto--1 aparece" data-foto="obrador" data-alt="El obrador de Churruca, con su horno de pisos">
+            <figcaption><span class="mono">01</span> El obrador, en Churruca</figcaption>
+          </figure>
+          <figure class="casa__foto casa__foto--2 aparece" data-foto="vitrina" data-alt="La vitrina de la tienda, llena de pasteles y bollería">
+            <figcaption><span class="mono">02</span> Del horno a la vitrina</figcaption>
+          </figure>
+          <figure class="casa__foto casa__foto--3 aparece" data-foto="fachada-churruca" data-alt="La fachada de La Madrileña en la rúa Churruca">
+            <figcaption><span class="mono">03</span> La fachada de siempre</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 · Desayunos 1874 -->
+    <section class="desayunos seccion" aria-labelledby="desayunos-titulo">
+      <div class="contenedor desayunos__rejilla">
+        <div class="desayunos__foto aparece" data-foto="oficina-bandeja" data-alt="Una bandeja de bollería de La Madrileña en una reunión de oficina"></div>
+        <div class="desayunos__texto aparece">
+          <p class="mono">Para empresas</p>
+          <h2 id="desayunos-titulo">Desayunos <i>1874</i>.</h2>
+          <p class="lead">Bandejas de bollería, empanada y pasteles de la casa para las reuniones, los desayunos y las celebraciones de tu oficina.</p>
+          <p class="desayunos__precio"></p>
+          <p class="acciones"><a class="btn btn--claro" href="empresas.html">Ver los Desayunos 1874</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 · Las dos tiendas -->
+    <section class="tiendas seccion" aria-labelledby="tiendas-titulo">
+      <div class="contenedor">
+        <header class="cabeza aparece">
+          <p class="mono">Ven a vernos</p>
+          <h2 id="tiendas-titulo">Las dos <i>tiendas</i>.</h2>
+        </header>
+        <div class="tiendas__lista"></div>
+      </div>
+    </section>
+
   </main>
 </body>
 </html>

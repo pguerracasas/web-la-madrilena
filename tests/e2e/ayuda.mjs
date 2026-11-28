@@ -70,9 +70,10 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 /**
  * Abre una página del repositorio en un contexto limpio.
  * respuestas: { [accion]: objeto | (datos, request) => objeto } — por defecto {ok:true, demo:true}.
+ * hora: instante fijo (ISO o Date) para Date.now() y new Date(); se instala antes de navegar.
  */
 export async function abrir(pagina, {
-  ancho = 390, alto = 844, api = "https://api.test/exec", respuestas = {}, reducedMotion,
+  ancho = 390, alto = 844, api = "https://api.test/exec", respuestas = {}, reducedMotion, hora,
 } = {}) {
   const [base, browser] = await Promise.all([arrancarServidor(), lanzarNavegador()]);
   const contexto = await browser.newContext({
@@ -107,6 +108,7 @@ export async function abrir(pagina, {
 
   const page = await contexto.newPage();
   page.setDefaultTimeout(5000);
+  if (hora) await page.clock.setFixedTime(new Date(hora));
   const lista = [];
   errores.set(page, lista);
   page.on("console", (m) => { if (m.type() === "error") lista.push(m.text()); });

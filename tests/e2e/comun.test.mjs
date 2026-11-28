@@ -154,11 +154,19 @@ test("texto base de 18 px e interlineado de 1,5 o más", async () => {
 test("los logos cargan y la cabecera transparente usa el logo blanco", async () => {
   const { page, cerrar } = await abrir("index.html", { ancho: 1440 });
   try {
+    // La portada usa la cabecera transparente (logo blanco); al volver a montarla normal, logo rojo.
+    // Solo se esperan las imágenes de la cabecera: las de más abajo son perezosas.
     const logo = page.locator("header.cabecera img").first();
-    assert.match(await logo.getAttribute("src"), /logo-rojo\.png$/);
+    assert.match(await logo.getAttribute("src"), /logo-blanco\.png$/);
     assert.equal(await logo.getAttribute("alt"), "La Madrileña");
-    await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+    await page.waitForFunction(() => [...document.querySelectorAll("header img")].every((i) => i.complete));
     assert.ok(await logo.evaluate((i) => i.naturalWidth > 0));
+    await page.evaluate(async () => {
+      const { montarMarco } = await import("/js/lib/dom.js");
+      montarMarco("inicio");
+    });
+    assert.equal(await page.locator("header.cabecera.cabecera--transparente").count(), 0);
+    assert.match(await page.locator("header.cabecera img").first().getAttribute("src"), /logo-rojo\.png$/);
     await page.evaluate(async () => {
       const { montarMarco } = await import("/js/lib/dom.js");
       montarMarco("inicio", { transparente: true });
@@ -167,7 +175,7 @@ test("los logos cargan y la cabecera transparente usa el logo blanco", async () 
     assert.equal(await page.locator("footer.pie").count(), 1, "montarMarco duplica el pie");
     assert.equal(await page.locator("header.cabecera.cabecera--transparente").count(), 1);
     assert.match(await page.locator("header.cabecera img").first().getAttribute("src"), /logo-blanco\.png$/);
-    await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
+    await page.waitForFunction(() => [...document.querySelectorAll("header img")].every((i) => i.complete && i.naturalWidth > 0));
     assert.deepEqual(sinErrores(page), []);
   } finally { await cerrar(); }
 });

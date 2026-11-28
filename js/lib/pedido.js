@@ -4,7 +4,6 @@ import { horaMadrid } from "./horario.js";
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
   "septiembre", "octubre", "noviembre", "diciembre"];
-const ABREV = { dom: 0, lun: 1, mar: 2, mie: 3, mié: 3, jue: 4, vie: 5, sab: 6, sáb: 6 };
 
 export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -34,28 +33,45 @@ export function evaluarSenal({ lineas, fecha, movil }, catalogo, ajustes, pagoPr
   const total = calcularTotal(lineas, catalogo);
   const motivos = [];
   if (lineas.some((l) => porId.get(l.id)?.personalizado)) motivos.push("personalizado");
-  if (total >= ajustes.senal_minimo) motivos.push("importe");
-  if ((ajustes.fechas_fuertes ?? []).includes(fecha)) motivos.push("fecha_fuerte");
+  if (total >= numero(ajustes.senal_minimo, 30)) motivos.push("importe");
+  if (listaFechas(ajustes.fechas_fuertes).includes(fecha)) motivos.push("fecha_fuerte");
   if (pagoPrevio) motivos.push("pago_previo");
-  return { obligatoria: motivos.length > 0, motivos, importe: round2(total * ajustes.senal_pct / 100) };
+  return { obligatoria: motivos.length > 0, motivos, importe: round2(total * numero(ajustes.senal_pct, 30) / 100) };
 }
 
 export function fechaMinima(ahora, ajustes) {
-  const horas = ajustes?.temporada ? 72 : 48;
+  const horas = esVerdadero(ajustes?.temporada) ? 72 : 48;
   return horaMadrid(new Date(ahora.getTime() + horas * 3600 * 1000)).iso;
 }
 
-function parseDiaHora(s) {
-  const [d, hm] = String(s).trim().toLowerCase().split(/\s+/);
-  const dia = ABREV[d];
-  const [h, m] = hm.split(":").map(Number);
-  if (dia === undefined || Number.isNaN(h) || Number.isNaN(m)) throw new Error(`Formato de carta no válido: ${s}`);
-  return { dia, h, m, min: dia * 1440 + h * 60 + m, hora: `${h}:${String(m).padStart(2, "0")}` };
+const quitaAcentos = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const NOMBRES = { dom: 0, lun: 1, mar: 2, mie: 3, jue: 4, vie: 5, sab: 6 };
+
+function parseDiaHora(s, porDefecto) {
+  const m = quitaAcentos(String(s ?? "").trim().toLowerCase())
+    .match(/^([a-z]+)\.?\s+(\d{1,2})(?::(\d{2}))?$/);
+  if (m) {
+    const dia = NOMBRES[m[1].slice(0, 3)];
+    const h = +m[2], mi = m[3] === undefined ? 0 : +m[3];
+    const nombreOk = m[1].length === 3 || DIAS.some((d) => quitaAcentos(d) === m[1]);
+    if (nombreOk && dia !== undefined && h <= 23 && mi <= 59) {
+      return { dia, h, m: mi, min: dia * 1440 + h * 60 + mi, hora: `${h}:${String(mi).padStart(2, "0")}` };
+    }
+  }
+  return porDefecto ? parseDiaHora(porDefecto) : null;
 }
 
+const numero = (v, def) => {
+  const n = typeof v === "number" ? v : Number(String(v ?? "").trim().replace(",", "."));
+  return String(v ?? "").trim() !== "" && Number.isFinite(n) && n >= 0 ? n : def;
+};
+const esVerdadero = (v) => v === true || ["si", "sí", "true", "1", "x"].includes(String(v ?? "").trim().toLowerCase());
+const listaFechas = (v) => (Array.isArray(v) ? v : String(v ?? "").split(","))
+  .map((x) => String(x).trim()).filter(Boolean);
+
 export function ventanaCarta(ahora, ajustes) {
-  const ap = parseDiaHora(ajustes.apertura_carta);
-  const ci = parseDiaHora(ajustes.cierre_carta);
+  const ap = parseDiaHora(ajustes?.apertura_carta, "jue 12:00");
+  const ci = parseDiaHora(ajustes?.cierre_carta, "vie 20:00");
   const t = horaMadrid(ahora);
   const now = t.diaSemana * 1440 + t.h * 60 + t.min;
   const abierta = ap.min <= ci.min

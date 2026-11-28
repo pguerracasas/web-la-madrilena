@@ -1,6 +1,6 @@
 # Diseño: nueva web de La Madrileña (Club 1874, encargos y Desayunos 1874)
 
-Fecha: 28/11/2026 · Estado: revisado, pendiente de aprobación de Pablo
+Fecha: 28/11/2026 · Estado: aprobado por Pablo (28/11/2026), con pagos online, opción 2
 
 ## 1. Para qué y por qué
 
@@ -16,11 +16,13 @@ Lo que pide Pablo: algo original, moderno, muy visual y elegante, que la gente n
 - La reserva del finde se completa en menos de un minuto desde el móvil.
 - El alta en el club se completa en unos 20 segundos.
 - Cualquier persona del despacho puede cambiar la carta del finde cada jueves **sin tocar código**.
-- Coste de funcionamiento cercano a 0 € (solo el dominio).
+- Coste fijo cercano a 0 € (solo el dominio). Los pagos tienen comisión por operación (Stripe, aprox. 1,5 % + 0,25 € con tarjeta europea), sin cuota mensual.
+- Reducir las pérdidas por encargos que no se recogen, sin poner obstáculos a la reserva habitual del finde.
 - Se ve impecable aunque falten fotos de producto.
 
 ### Fuera de alcance
-- Pago online (el pago es en tienda, o en factura mensual para empresas).
+- Pago online de los pedidos de empresa: siguen con factura mensual.
+- Integración directa de Bizum: requiere el TPV virtual del banco; se estudiará más adelante.
 - Cuentas de usuario y contraseñas.
 - Pasaporte digital propio: ese lo da Loopy Loyalty (Wallet); la web solo enlaza.
 - Gallego e inglés (la estructura no lo impide, pero no se hace ahora).
@@ -106,7 +108,8 @@ La web lee esos datos desde Apps Script (`doGet`) y los guarda en el navegador d
 4. **Empresas (Desayunos 1874)**
    - Tono más sobrio: la imagen de la oficina, los tres formatos como tarjetas con foto, la calculadora por persona, el Viernes Madrileño y el formulario.
    - Al enviar, se guarda en la hoja y se ofrece el botón de WhatsApp.
-5. **Privacidad**: plantilla que tiene que revisar la empresa.
+5. **Privacidad y condiciones de venta**: plantillas que tiene que revisar la empresa. Las condiciones de venta incluyen la señal, las cancelaciones y las devoluciones.
+5b. **Pago completado / cancelado**: páginas de vuelta desde Stripe.
 6. **404**: página de error con la marca.
 
 ### 5.5 Calidad
@@ -147,6 +150,30 @@ La web lee esos datos desde Apps Script (`doGet`) y los guarda en el navegador d
    - las que vengan por URL se muestran tal cual.
 7. **Sin analítica ni cookies** (así no hace falta banner de cookies). Los objetivos se miden con la hoja (altas, pedidos y tiendas) y con pruebas de tiempo en Playwright.
 
+### 5.7 Pagos online y encargos no recogidos (aprobado por Pablo: opción 2)
+**Por qué:** que la panadería no pierda dinero cuando alguien encarga algo y no viene a recogerlo. **Cómo:** se paga solo donde hay riesgo real, y la reserva normal del finde sigue siendo sin pago.
+
+1. **Cuándo es obligatorio pagar.** Se pide una **señal** (por defecto el 30 % del total) si se cumple cualquiera de estas condiciones:
+   - el pedido incluye un producto marcado como `personalizado` en el catálogo (por ejemplo, una tarta con mensaje);
+   - el total es igual o mayor que el importe mínimo (por defecto 30 €);
+   - el día de recogida está en la lista de **fechas fuertes** (Nochebuena, Reyes, Día de la Madre…);
+   - el móvil está marcado como `pago_previo` porque **no recogió un encargo anterior**.
+   El porcentaje, el importe mínimo y las fechas se cambian desde la pestaña **Ajustes** de la hoja.
+2. **En el resto de pedidos**, el cliente elige entre "Pagar al recoger" (opción por defecto) y "Pagar ahora".
+3. **Medio de pago: Stripe Checkout**, con tarjeta, Apple Pay y Google Pay.
+   - Apps Script crea la sesión de pago con la clave secreta guardada en las propiedades del script, **nunca en el repositorio**.
+   - La web redirige a Stripe y Stripe devuelve al cliente a `pago-ok.html` o `pago-cancelado.html`.
+4. **Comprobar el pago sin servidor propio.** Apps Script no puede leer las cabeceras de un webhook, así que no hay webhook. En su lugar:
+   - al volver a `pago-ok.html`, la web pide a Apps Script que consulte el pago en la API de Stripe y marque la fila como `pagado`;
+   - además, una tarea programada cada 10 minutos revisa los pagos pendientes, por si el cliente cerró la ventana antes de volver.
+   - Un pedido con señal obligatoria **no se confirma hasta estar pagado**: el mensaje de WhatsApp lo indica y la hoja lo muestra en su columna.
+5. **Encargos no recogidos.**
+   - La regla se muestra en la web y en la confirmación: "Te lo guardamos hasta las 13:00 del día de recogida; después sale a la vitrina".
+   - **Recordatorio:** cada fila de la hoja tiene un enlace de WhatsApp con el recordatorio ya escrito, que el despacho envía con un toque el día antes.
+   - El despacho marca la fila como `no_recogido` cuando alguien no viene. Ese móvil pasa a `pago_previo`, y la próxima vez la web pide la señal sola. La marca se puede quitar a mano.
+   - **Cancelaciones:** con 48 h o más de antelación, se devuelve la señal (el despacho lo hace desde el panel de Stripe). Si el pedido no se recoge, la señal no se devuelve.
+6. **Lanzamiento por fases:** primero en **modo de prueba de Stripe**, con tarjetas de prueba. Se pasa a modo real cuando Samuel haya abierto la cuenta de Stripe a nombre de la empresa y se hayan revisado las condiciones de venta.
+
 ## 6. Pendiente de datos del negocio (no bloquea el desarrollo)
 - Horario de cada tienda.
 - Número de WhatsApp Business.
@@ -157,6 +184,8 @@ La web lee esos datos desde Apps Script (`doGet`) y los guarda en el navegador d
 - CIF y texto legal.
 - Logo en alta calidad (SVG).
 - Confirmar el rojo exacto de la marca.
+- Cuenta de Stripe a nombre de la empresa (la abre Samuel) y condiciones de venta revisadas.
+- Cifras de la señal: porcentaje, importe mínimo y lista de fechas fuertes (hay valores por defecto).
 
 ## 7. A criterio de quien lo construya
 - La estructura exacta de los archivos CSS y JS.

@@ -86,7 +86,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 
 ---
 
-### Tarea 1: Hora de Madrid y estado de las tiendas
+### Task 1: Hora de Madrid y estado de las tiendas
 
 **Archivos:**
 - Crear: `package.json`, `js/lib/horario.js`, `tests/unit/horario.test.mjs`
@@ -109,7 +109,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 5: Ejecutar** `npm run test:unit`. Resultado esperado: PASA.
 - [ ] **Paso 6: Commit** con el mensaje `feat: hora de Madrid y estado de tiendas`.
 
-### Tarea 2: Reglas del pedido (total, señal, plazos, mensaje)
+### Task 2: Reglas del pedido (total, señal, plazos, mensaje)
 
 **Archivos:**
 - Crear: `js/lib/pedido.js`, `tests/unit/pedido.test.mjs`, `tests/unit/fixtures.mjs` (exporta `catalogo` —con `milhojas` 26 €/kg, `canitas` 1,55 €/ud y `tarta` 22 €/ud `personalizado`—, `ajustes` y `casosSenal`: una lista de `{pedido, pagoPrevio, esperado}` con los casos del Paso 1; la reutilizan las Tareas 3, 4 y 8)
@@ -149,7 +149,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 4: Ejecutar** `npm run test:unit`. Resultado esperado: PASA.
 - [ ] **Paso 5: Commit** con el mensaje `feat: reglas de pedido, señal y plazos`.
 
-### Tarea 3: Capa de datos con caché, respaldo y timeout
+### Task 3: Capa de datos con caché, respaldo y timeout
 
 **Archivos:**
 - Crear: `js/lib/datos.js`, `tests/unit/datos.test.mjs`
@@ -179,7 +179,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 2: Ejecutar.** Resultado esperado: FALLA. **Paso 3: Implementar** (`AbortController` para el timeout; `try/catch` en cada acceso a `storage`). **Paso 4: Ejecutar.** Resultado esperado: PASA.
 - [ ] **Paso 5: Commit** con el mensaje `feat: capa de datos con caché y respaldo`.
 
-### Tarea 4: Lógica del servidor (Apps Script puro)
+### Task 4: Lógica del servidor (Apps Script puro)
 
 **Archivos:**
 - Crear: `apps-script/Logica.gs`, `tests/unit/logica.test.mjs`
@@ -210,7 +210,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 2: Ejecutar.** Resultado esperado: FALLA. **Paso 3: Implementar** solo con JavaScript compatible con V8 de Apps Script; sin `import` ni APIs del navegador. **Paso 4: Ejecutar.** Resultado esperado: PASA.
 - [ ] **Paso 5: Commit** con el mensaje `feat: lógica del servidor con pruebas de paridad`.
 
-### Tarea 5: Apps Script: hoja, API y Stripe
+### Task 5: Apps Script: hoja, API y Stripe
 
 **Archivos:**
 - Reescribir: `apps-script/Code.gs`
@@ -250,7 +250,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 3: Escribir** `apps-script/README.md`: crear la hoja, pegar los dos archivos, las propiedades del script, implementar como aplicación web ("Ejecutar como: yo"; "Acceso: cualquiera"), ejecutar `instalarDisparadores` y probar con la tarjeta `4242 4242 4242 4242`. Añadir una **lista de comprobación manual**: alta de socio, alta duplicada, encargo sin señal, encargo con señal → pago de prueba → fila `pagado`, marcar `no_recogido` → el siguiente encargo exige señal.
 - [ ] **Paso 4: Commit** con el mensaje `feat: API de Apps Script con Stripe Checkout`.
 
-### Tarea 6: Sistema visual común, imágenes y banco de pruebas en el navegador
+### Task 6: Sistema visual común, imágenes y banco de pruebas en el navegador
 
 **Archivos:**
 - Crear: `css/base.css`, `js/lib/dom.js`, `404.html`, `condiciones.html` (esqueleto), `tools/optimizar-imagenes.py`, `images/README.md`, `images/productos/.gitkeep`, `tests/e2e/ayuda.mjs`, `tests/e2e/comun.test.mjs`
@@ -277,7 +277,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 4: Ejecutar** `npm test`. Resultado esperado: todo PASA.
 - [ ] **Paso 5: Commit** con el mensaje `feat: sistema visual común, imágenes y pruebas de navegador`.
 
-### Tarea 7: Página de inicio (maqueta A)
+### Task 7: Página de inicio (maqueta A)
 
 **Archivos:**
 - Crear: `css/inicio.css`, `js/paginas/inicio.js`, `tests/e2e/inicio.test.mjs`
@@ -308,7 +308,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 5: Capturar** la página a 390 y 1440 px con `deviceScaleFactor` 2 en `mockups/final/inicio-*.png` y compararla con la maqueta A. Las diferencias deben estar justificadas.
 - [ ] **Paso 6: Commit** con el mensaje `feat: página de inicio`.
 
-### Tarea 8: Encargos: vitrina, bandeja y envío (maqueta B), sin pagos
+### Task 8: Encargos: vitrina, bandeja y envío (maqueta B), sin pagos
 
 **Archivos:**
 - Crear: `css/encargos.css`, `js/paginas/encargos.js`, `tests/e2e/encargos.test.mjs`
@@ -350,7 +350,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 5: Capturar** a 390 px con la hoja abierta y la bandeja llena, y compararlo con la maqueta B.
 - [ ] **Paso 6: Commit** con el mensaje `feat: encargos con bandeja y envío por WhatsApp`.
 
-### Tarea 9: Pagos con señal en los encargos
+### Task 9: Pagos con señal en los encargos
 
 **Archivos:**
 - Crear: `pago-ok.html`, `pago-cancelado.html`, `js/paginas/pago.js`, `tests/e2e/pagos.test.mjs`
@@ -387,7 +387,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 2: Ejecutar.** Resultado esperado: FALLA. **Paso 3: Implementar.** **Paso 4: Ejecutar** `npm test`. Resultado esperado: PASA.
 - [ ] **Paso 5: Commit** con el mensaje `feat: señal con Stripe en encargos de riesgo`.
 
-### Tarea 10: Club 1874 (maqueta C)
+### Task 10: Club 1874 (maqueta C)
 
 **Archivos:**
 - Crear: `css/club.css`, `js/paginas/club.js`, `tests/e2e/club.test.mjs`
@@ -421,7 +421,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 5: Capturar** a 390 px (formulario y tarjeta de bienvenida) y compararlo con la maqueta C.
 - [ ] **Paso 6: Commit** con el mensaje `feat: Club 1874 con pasaporte y tarjeta de bienvenida`.
 
-### Tarea 11: Empresas (Desayunos 1874)
+### Task 11: Empresas (Desayunos 1874)
 
 **Archivos:**
 - Crear: `css/empresas.css`, `js/paginas/empresas.js`, `tests/e2e/empresas.test.mjs`
@@ -449,7 +449,7 @@ Se borran: `js/app.js` y `css/styles.css` del prototipo. `mockups/` se queda com
 - [ ] **Paso 2: Ejecutar.** Resultado esperado: FALLA. **Paso 3: Implementar.** **Paso 4: Ejecutar** `npm test`. Resultado esperado: PASA.
 - [ ] **Paso 5: Commit** con el mensaje `feat: Desayunos 1874 para empresas`.
 
-### Tarea 12: Acabado: buscadores, textos legales, documentación y limpieza
+### Task 12: Acabado: buscadores, textos legales, documentación y limpieza
 
 **Archivos:**
 - Modificar: todas las páginas HTML (`<title>`, `description`, Open Graph con `images/bandeja-milhojas-1600.jpg`, `link rel=icon` con el logo) y `privacidad.html` (añadir Stripe como proveedor y el `movil` en los encargos)

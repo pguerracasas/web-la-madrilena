@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Encargos · La Madrileña</title>
+  <meta name="description" content="Encarga pastelería, empanadas y bollería por WhatsApp, con el precio a la vista. Recogida en Churruca o Rosalía de Castro.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-pagina="encargos">
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Sin llamar · con el precio a la vista</div>
+      <h1>Haz tu encargo</h1>
+      <p class="lead">Elige, indica cuándo lo recoges y envíanoslo por WhatsApp. Con al menos <b id="antelacion">48 h</b> de antelación.</p>
+    </section>
+
+    <form id="form-encargo" class="layout-2" novalidate>
+      <div class="card" id="catalogo" aria-label="Catálogo"></div>
+
+      <div class="card resumen">
+        <h3>Tu encargo</h3>
+        <div id="resumen-lista"></div>
+        <p class="total" style="margin-top:12px">Total <span id="total">0 €</span> <span class="ayuda">(orientativo)</span></p>
+        <div class="campo">
+          <label for="nombre-enc">A nombre de</label>
+          <input id="nombre-enc" name="nombre" type="text" autocomplete="name" required>
+        </div>
+        <div class="fila">
+          <div class="campo">
+            <label for="tienda-encargo">Recojo en</label>
+            <select id="tienda-encargo" name="tienda"></select>
+          </div>
+          <div class="campo">
+            <label for="fecha-encargo">Día</label>
+            <input id="fecha-encargo" name="fecha" type="date" required>
+          </div>
+        </div>
+        <div class="campo">
+          <label for="notas">Notas <span class="ayuda">(mensaje en la tarta, alergias…)</span></label>
+          <textarea id="notas" name="notas" rows="2"></textarea>
+        </div>
+        <button class="btn wa" id="enviar-encargo" type="submit" disabled>Enviar por WhatsApp</button>
+        <p class="ayuda" style="margin-top:10px">El encargo queda confirmado cuando te respondamos por WhatsApp. ¿Socio del club? Te sellamos el pasaporte al recoger.</p>
+        <div id="msg-encargo" hidden></div>
+      </div>
+    </form>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

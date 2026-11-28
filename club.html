@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Club 1874 · La Madrileña</title>
+  <meta name="description" content="Hazte socio del Club 1874: sin cuotas ni aplicaciones. Pasaporte de especialidades, sorpresa del obrador y regalo de cumpleaños.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-pagina="club">
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Sin cuotas · sin aplicación</div>
+      <h1>Únete al Club 1874</h1>
+      <p class="lead">Te damos una <b>cañita de bienvenida</b> y tu Pasaporte 1874: un sello por cada especialidad nueva que pruebes.</p>
+    </section>
+
+    <div class="layout-2">
+      <form class="card" id="form-club" novalidate>
+        <div id="demo" hidden></div>
+        <div class="campo">
+          <label for="nombre">Nombre</label>
+          <input id="nombre" name="nombre" type="text" autocomplete="name" required>
+        </div>
+        <div class="fila">
+          <div class="campo">
+            <label for="movil">Móvil</label>
+            <input id="movil" name="movil" type="tel" inputmode="tel" autocomplete="tel" required>
+          </div>
+          <div class="campo">
+            <label for="cp">Código postal</label>
+            <input id="cp" name="cp" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" required>
+          </div>
+        </div>
+        <div class="fila">
+          <div class="campo">
+            <label for="cumple">Cumpleaños <span class="ayuda">(opcional)</span></label>
+            <input id="cumple" name="cumple" type="date">
+          </div>
+          <div class="campo">
+            <label for="tienda-club">Tu tienda</label>
+            <select id="tienda-club" name="tienda"></select>
+          </div>
+        </div>
+        <div class="campo">
+          <label>¿Cómo quieres tu pasaporte?</label>
+          <div class="opciones">
+            <label class="opcion"><input type="radio" name="pasaporte" value="papel" checked><span><b>En papel</b>Te lo damos en caja</span></label>
+            <label class="opcion"><input type="radio" name="pasaporte" value="movil"><span><b>En el móvil</b>Apple Wallet o Google Wallet</span></label>
+          </div>
+        </div>
+        <div class="campo">
+          <label class="check"><input type="checkbox" name="rgpd" value="si" required>
+            <span>Acepto que La Madrileña guarde mis datos para gestionar el club, según la <a href="privacidad.html">política de privacidad</a>.</span></label>
+        </div>
+        <div class="campo">
+          <label class="check"><input type="checkbox" name="comunicaciones" value="si">
+            <span>Quiero recibir por WhatsApp la carta del finde y la felicitación de cumpleaños.</span></label>
+        </div>
+        <button class="btn" type="submit">Hacerme socio</button>
+        <div id="msg-club" hidden></div>
+      </form>
+
+      <aside class="card">
+        <h3>Cómo funciona</h3>
+        <ol>
+          <li><b>Únete</b> en 20 segundos con este formulario.</li>
+          <li><b>Recorre la casa:</b> 8 especialidades. Con 4 sellos, regalo; con 8, eres <i>Maestro 1874</i>.</li>
+          <li><b>Sorpresa del obrador:</b> el primer finde de cada mes, con compras desde 12 €, rasca y gana.</li>
+          <li><b>Familia 1874:</b> pastel de cumpleaños, prioridad en Navidad y una mañana en el obrador.</li>
+        </ol>
+      </aside>
+    </div>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

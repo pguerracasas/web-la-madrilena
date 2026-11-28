@@ -70,11 +70,17 @@ test("kg con coma decimal y pagarAhora", () => {
 });
 
 test("código repetido", () => {
-  const ex = { codigo: "R-1234", estado: "nuevo", lineas_json: "[]" };
+  const ex = { codigo: "R-1234", movil: "600112233", estado: "nuevo", lineas_json: "[]", total: 29.1, senal_obligatoria: false, senal_importe: 8.73, nombre: "Ana" };
   const r = L.prepararEncargo_(base(), mk({ filasEncargos: [ex] }));
   assert.equal(r.ok, false);
   assert.equal(r.error, "duplicado");
-  assert.equal(r.fila, ex);
+  assert.equal(r.total, 29.1);
+  assert.equal(r.senal.importe, 8.73);
+  assert.equal(r.senal.obligatoria, false);
+  assert.equal(r.fila, undefined);
+  assert.equal(r.nombre, undefined);
+  const r2 = L.prepararEncargo_({ ...base(), movil: "611 22 33 44" }, mk({ filasEncargos: [ex] }));
+  assert.deepEqual({ ...r2 }, { ok: false, error: "codigo_en_uso" });
 });
 
 test("validación, producto, cantidad y fecha", () => {
@@ -96,12 +102,12 @@ test("validación, producto, cantidad y fecha", () => {
 });
 
 test("pieza agotada", () => {
-  const fila = (n, estado) => ({ codigo: "R-" + n, estado, lineas_json: JSON.stringify([{ id: "empanada", cantidad: n }]) });
-  const filas = [fila(1000, "nuevo").codigo && { codigo: "R-0001", estado: "nuevo", lineas_json: JSON.stringify([{ id: "empanada", cantidad: 19 }]) },
-    { codigo: "R-0002", estado: "cancelado", lineas_json: JSON.stringify([{ id: "empanada", cantidad: 5 }]) },
-    { codigo: "R-0003", estado: "nuevo", lineas_json: "{roto" }];
+  const rec = new Date("2027-01-04T10:00:00Z");
+  const filas = [{ codigo: "R-0001", estado: "nuevo", recibido: rec, lineas_json: JSON.stringify([{ id: "empanada", cantidad: 19 }]) },
+    { codigo: "R-0002", estado: "cancelado", recibido: rec, lineas_json: JSON.stringify([{ id: "empanada", cantidad: 5 }]) },
+    { codigo: "R-0003", estado: "nuevo", recibido: rec, lineas_json: "{roto" }];
   const carta = { productos: [], pieza: { id: "empanada", unidades: 20 } };
-  assert.equal(L.quedanPieza_(filas, "empanada", 20), 1);
+  assert.equal(L.quedanPieza_(filas, "empanada", 20, new Date(0)), 1);
   let r = L.prepararEncargo_({ ...base(), lineas: [{ id: "empanada", cantidad: 2 }] }, mk({ carta, filasEncargos: filas }));
   assert.equal(r.error, "agotada");
   assert.equal(r.quedan, 1);
@@ -138,4 +144,73 @@ test("parsearAjustes_", () => {
   assert.equal(a.apertura_carta, "jue 12:00");
   assert.equal(Object.keys(a).length, 5);
   assert.equal(L.parsearAjustes_([["temporada", "no"]]).temporada, false);
+});
+
+const lin = (id, cantidad) => ({ ...base(), lineas: [{ id, cantidad }] });
+
+test("ids de prototipo y precios no finitos se rechazan", () => {
+  for (const id of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+    const d = { ...base(), lineas: [{ id: "milhojas", cantidad: 10 }, { id, cantidad: 1 }] };
+    assert.equal(L.prepararEncargo_(d, mk()).error, "producto", id);
+  }
+  const cat = [...catalogo, { id: "roto", nombre: "Roto", unidad: "ud", precio: "x" }];
+  assert.equal(L.prepararEncargo_(lin("roto", 1), mk({ catalogo: cat })).error, "producto");
+});
+
+test("fecha: formato, calendario, espacios y límite de 90 días", () => {
+  for (const f of ["2027-1-6", "mañana", "2027-02-30", "2027-12-24T09:00", ""]) {
+    assert.ok(L.validar_("encargo", { ...base(), fecha: f }).includes("fecha"), f);
+  }
+  const a = { ...ajustes, fechas_fuertes: ["2027-01-10"] };
+  const r = L.prepararEncargo_({ ...base(), fecha: " 2027-01-10 " }, mk({ ajustes: a }));
+  assert.equal(r.ok, true);
+  assert.equal(r.senal.obligatoria, true);
+  assert.equal(r.fila.fecha, "2027-01-10");
+  assert.equal(L.prepararEncargo_({ ...base(), fecha: "2027-04-07" }, mk()).ok, true);
+  assert.equal(L.prepararEncargo_({ ...base(), fecha: "2027-04-08" }, mk()).error, "fecha");
+});
+
+test("ultimaApertura_ y stock semanal", () => {
+  assert.equal(L.ultimaApertura_(AHORA, ajustes).toISOString(), "2026-12-31T11:00:00.000Z");
+  assert.equal(L.ultimaApertura_(new Date("2027-07-01T09:59:30Z"), ajustes).toISOString(), "2027-06-24T10:00:00.000Z");
+  assert.equal(L.ultimaApertura_(new Date("2027-07-01T10:00:00Z"), ajustes).toISOString(), "2027-07-01T10:00:00.000Z");
+  const carta = { productos: [], pieza: { id: "empanada", unidades: 20 } };
+  const f = (rec, n) => ({ codigo: "R-9", estado: "nuevo", recibido: rec, lineas_json: JSON.stringify([{ id: "empanada", cantidad: n }]) });
+  const filas = [f(new Date("2026-12-30T20:00:00Z"), 15), f("2026-12-31T11:30:00Z", 4)];
+  const r = L.prepararEncargo_(lin("empanada", 1), mk({ carta, filasEncargos: filas }));
+  assert.equal(r.quedan, 15);
+});
+
+test("unidades de la pieza no finitas fallan cerrado", () => {
+  for (const u of [undefined, "", "abc"]) {
+    const r = L.prepararEncargo_(lin("empanada", 1), mk({ carta: { productos: [], pieza: { id: "empanada", unidades: u } } }));
+    assert.equal(r.error, "agotada");
+    assert.equal(r.quedan, 0);
+  }
+  const r = L.prepararEncargo_(lin("empanada", 1), mk({ carta: { productos: [], pieza: { id: "empanada", unidades: "20" } } }));
+  assert.equal(r.quedan, 19);
+  const s = L.prepararEncargo_(lin("canitas", 1), mk({ carta: { productos: [], pieza: { id: "empanada", unidades: 2 } },
+    filasEncargos: [{ codigo: "R-1", estado: "nuevo", recibido: AHORA, lineas_json: JSON.stringify([{ id: "empanada", cantidad: 5 }]) }] }));
+  assert.equal(s.quedan, 0);
+});
+
+test("tope de cantidad por línea", () => {
+  assert.equal(L.prepararEncargo_(lin("canitas", 1e307), mk()).error, "cantidad");
+  assert.equal(L.prepararEncargo_(lin("canitas", 51), mk()).error, "cantidad");
+  assert.equal(L.prepararEncargo_(lin("canitas", 50), mk()).ok, true);
+});
+
+test("pagarAhora usa esVerdadero_", () => {
+  const p = (v) => L.prepararEncargo_({ ...base(), pagarAhora: v }, mk()).fila.pago_estado;
+  assert.equal(p("false"), "no_requerido");
+  assert.equal(p(undefined), "no_requerido");
+  for (const v of [true, "si", "sí", "true", "1", "x"]) assert.equal(p(v), "pendiente", String(v));
+});
+
+test("limpiar_ tabulador y retorno de carro; rgpd verdadero", () => {
+  assert.equal(L.limpiar_("\t=1"), "'\t=1");
+  assert.equal(L.limpiar_("\r=1"), "'\r=1");
+  assert.ok(L.validar_("socio", { nombre: "A", movil: "600112233", cp: "36201", rgpd: "no" }).includes("rgpd"));
+  assert.ok(L.validar_("empresa", { empresa: "a", contacto: "b", telefono: "c", direccion: "d", rgpd: "no" }).includes("rgpd"));
+  assert.equal(L.validar_("empresa", { empresa: "a", contacto: "b", telefono: "c", direccion: "d", rgpd: "sí" }).length, 0);
 });

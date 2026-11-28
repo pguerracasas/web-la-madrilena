@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C · El pasaporte</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--rojo:#c8102e;--papel:#fbf6ee;--tinta:#1f1712;--suave:#7a6656;--linea:#e7dccb}
+  *{box-sizing:border-box}body{margin:0;background:var(--papel);color:var(--tinta);font:16px/1.5 Inter,sans-serif}
+  .franja{background:var(--rojo);color:#fff;font:500 12px "DM Mono";letter-spacing:.08em;text-transform:uppercase;padding:9px 20px;display:flex;justify-content:space-between}
+  header{padding:18px 20px 0;text-align:center}header img{height:54px}
+  .linea{display:flex;align-items:center;gap:10px;color:var(--suave);font:500 12px "DM Mono";letter-spacing:.1em;text-transform:uppercase;justify-content:center;margin-top:6px}
+  .linea:before,.linea:after{content:"";height:1px;background:var(--linea);flex:1;max-width:80px}
+  h1{font:400 clamp(42px,11vw,88px)/.95 "Instrument Serif",serif;text-align:center;margin:22px 20px 10px}
+  h1 i{color:var(--rojo)}
+  .lead{text-align:center;color:var(--suave);font-size:18px;margin:0 24px 22px}
+  .pasaporte{margin:0 16px;background:#fff;border:1.5px solid var(--linea);border-radius:24px;padding:20px;box-shadow:0 18px 40px rgba(31,23,18,.08)}
+  .pasaporte .tit{display:flex;justify-content:space-between;align-items:baseline}
+  .pasaporte .tit b{font:400 26px "Instrument Serif"}.pasaporte .tit span{font:500 12px "DM Mono";color:var(--rojo);text-transform:uppercase}
+  .sellos{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0 6px}
+  .sello{aspect-ratio:1;border-radius:50%;border:2px dashed #d8c8b0;display:grid;place-items:center;text-align:center;font:500 10px/1.15 "DM Mono";color:#a8957c;text-transform:uppercase;padding:6px}
+  .sello.ok{border:2.5px solid var(--rojo);color:var(--rojo);transform:rotate(-8deg);background:rgba(200,16,46,.05)}
+  .sello.ok:nth-child(2){transform:rotate(6deg)}
+  .nota{font-size:14px;color:var(--suave);text-align:center;margin-top:10px}
+  .btn{display:flex;justify-content:center;align-items:center;min-height:58px;border-radius:999px;font:600 18px Inter;text-decoration:none;margin:18px 16px 0;background:var(--rojo);color:#fff}
+  .btn.s{background:transparent;color:var(--tinta);border:1.5px solid var(--tinta);margin-top:10px}
+  .tira{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:28px 16px}
+  .tira figure{margin:0;border-radius:16px;overflow:hidden;position:relative;aspect-ratio:1}
+  .tira img{width:100%;height:100%;object-fit:cover}
+  .tira figcaption{position:absolute;left:10px;bottom:8px;color:#fff;font:400 22px "Instrument Serif";text-shadow:0 1px 10px rgba(0,0,0,.6)}
+</style></head><body>
+<div class="franja"><span>● Abierto · Rosalía hasta 21:00</span><span>Vigo</span></div>
+<header><img src="img/logo-rojo.png" alt="La Madrileña"><div class="linea">Desde 1874</div></header>
+<h1>8 especialidades.<br>Un <i>pasaporte</i>.</h1>
+<p class="lead">Prueba la casa entera. Con 4 sellos, regalo; con 8, eres Maestro 1874.</p>
+<div class="pasaporte">
+  <div class="tit"><b>Pasaporte 1874</b><span>2 de 8</span></div>
+  <div class="sellos">
+    <div class="sello ok">Milhojas</div><div class="sello ok">Cañitas</div><div class="sello">Empanada</div><div class="sello">Bica</div>
+    <div class="sello">Roscón</div><div class="sello">Palmera</div><div class="sello">Tarta</div><div class="sello">Pan de maíz</div>
+  </div>
+  <p class="nota">Toca una especialidad para ver dónde probarla.</p>
+</div>
+<a class="btn" href="#">Conseguir mi pasaporte gratis</a>
+<a class="btn s" href="#">Reservar el finde</a>
+<section class="tira">
+  <figure><img src="img/obrador.jpg" alt=""><figcaption>El obrador</figcaption></figure>
+  <figure><img src="img/fachada-churruca.jpg" alt=""><figcaption>Churruca, 5</figcaption></figure>
+</section>
+</body></html>

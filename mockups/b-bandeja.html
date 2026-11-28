@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B · Tu bandeja</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--rojo:#c8102e;--crema:#f6efe4;--papel:#fffaf2;--tinta:#22170f;--suave:#7a6656}
+  *{box-sizing:border-box}body{margin:0;background:var(--crema);color:var(--tinta);font:16px/1.5 Inter,sans-serif;padding-bottom:110px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px}
+  header img{height:38px}.mono{font:500 12px "DM Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
+  .intro{padding:8px 20px 4px}
+  h1{font:400 clamp(40px,10vw,80px)/.98 "Instrument Serif",serif;margin:10px 0}
+  h1 i{color:var(--rojo)}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:14px 20px;scrollbar-width:none}
+  .chip{flex:none;border:1.5px solid #e2d6c4;background:var(--papel);border-radius:999px;padding:10px 16px;font-weight:600}
+  .chip.on{background:var(--tinta);color:var(--crema);border-color:var(--tinta)}
+  .vitrina{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 20px 20px;scrollbar-width:none}
+  .pieza{flex:none;width:72%;max-width:300px;scroll-snap-align:start;background:var(--papel);border-radius:22px;overflow:hidden;box-shadow:0 10px 30px rgba(34,23,15,.08)}
+  .foto{aspect-ratio:4/5;background:#efe3d0 center/cover;position:relative}
+  .foto.vacia{display:grid;place-items:center;background:repeating-linear-gradient(45deg,#efe3d0 0 12px,#eadcc6 12px 24px)}
+  .foto.vacia span{font:400 40px "Instrument Serif";color:#b9a27f}
+  .etq{position:absolute;top:12px;left:12px;background:var(--rojo);color:#fff;font:500 11px "DM Mono";padding:5px 10px;border-radius:999px;text-transform:uppercase}
+  .info{padding:14px 16px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .info b{display:block;font:400 24px/1.1 "Instrument Serif"}.info small{color:var(--suave)}
+  .mas{width:52px;height:52px;border-radius:50%;border:0;background:var(--tinta);color:#fff;font-size:26px;flex:none}
+  .bandeja{position:fixed;left:12px;right:12px;bottom:12px;background:var(--tinta);color:var(--crema);border-radius:22px;padding:12px 12px 12px 18px;display:flex;align-items:center;gap:12px;box-shadow:0 20px 40px rgba(0,0,0,.25)}
+  .mini{display:flex}.mini i{width:34px;height:34px;border-radius:50%;border:2px solid var(--tinta);margin-left:-10px;background:#d9b98c center/cover}
+  .mini i:first-child{margin-left:0}
+  .bandeja .txt{flex:1;line-height:1.25}.bandeja .txt b{font:400 20px "Instrument Serif";display:block}
+  .bandeja a{background:var(--rojo);color:#fff;text-decoration:none;border-radius:999px;padding:14px 18px;font-weight:600}
+</style></head><body>
+<header><img src="img/logo-rojo.png" alt="La Madrileña"><span class="mono">Vigo · 1874</span></header>
+<section class="intro"><span class="mono">La carta del finde · reservas hasta el viernes 20:00</span>
+<h1>Llena tu <i>bandeja</i>.<br>Nosotros la horneamos.</h1></section>
+<nav class="chips"><span class="chip on">Del finde</span><span class="chip">Pastelería</span><span class="chip">Empanadas</span><span class="chip">Bollería</span><span class="chip">Pan</span></nav>
+<section class="vitrina">
+  <article class="pieza"><div class="foto" style="background-image:url(img/bandeja-vertical.jpg)"><span class="etq">Quedan 7 de 20</span></div><div class="info"><div><b>Milhojas de la casa</b><small>26 € / kg</small></div><button class="mas">+</button></div></article>
+  <article class="pieza"><div class="foto vacia"><span>Cañitas</span></div><div class="info"><div><b>Cañitas de crema</b><small>1,55 € / ud</small></div><button class="mas">+</button></div></article>
+  <article class="pieza"><div class="foto vacia"><span>Empanada</span></div><div class="info"><div><b>Empanada de atún</b><small>17 € / kg</small></div><button class="mas">+</button></div></article>
+</section>
+<div class="bandeja"><div class="mini"><i style="background-image:url(img/bandeja-vertical.jpg)"></i><i></i></div><div class="txt"><b>Tu bandeja · 2</b><small>Recoges el sábado en Churruca · 27,55 €</small></div><a href="#">Reservar</a></div>
+</body></html>

@@ -201,3 +201,69 @@ test("el botón de reseñas aparece cuando la tienda tiene enlace", async () => 
     assert.equal(await resenas.getAttribute("href"), "https://g.page/r/ejemplo/review");
   } finally { await cerrar(); }
 });
+
+// Público mayor: ningún texto visible de <main> por debajo de 13 px, y lo informativo, de 14 px o más.
+const INFORMATIVOS = [".portada__meta p", ".portada__horno", ".vitrina__etiqueta", ".club__sellos .sello", ".vitrina__precio", ".tienda__estado"];
+for (const ancho of [320, 390, 1440]) {
+  test(`a ${ancho}px ningún texto de main mide menos de 13 px y lo informativo, menos de 14 px`, async () => {
+    const { page, cerrar } = await abrir("index.html", {
+      ancho, hora: VIERNES, reducedMotion: "reduce",
+      respuestas: { datos: datosApi({ quedan: 7, hornadas: [{ dia: 5, hora: "11:20", producto: "Empanada de atún" }] }) },
+    });
+    try {
+      await page.locator(".pieza__cuenta--viva").waitFor();
+      const r = await page.evaluate((informativos) => {
+        const visible = (el) => {
+          const b = el.getBoundingClientRect();
+          return b.width > 1 && b.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+        };
+        const nombre = (el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} «${el.textContent.trim().slice(0, 30)}»`;
+        const pequenos = [];
+        for (const el of document.querySelectorAll("main *")) {
+          const tieneTexto = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+          if (!tieneTexto || !visible(el)) continue;
+          const px = parseFloat(getComputedStyle(el).fontSize);
+          if (px < 13) pequenos.push(`${nombre(el)}: ${px}px`);
+        }
+        const flojos = [];
+        for (const sel of informativos) {
+          for (const el of document.querySelectorAll(sel)) {
+            if (!visible(el)) continue;
+            const px = parseFloat(getComputedStyle(el).fontSize);
+            if (px < 14) flojos.push(`${nombre(el)}: ${px}px`);
+          }
+        }
+        return { pequenos, flojos, total: document.querySelectorAll(informativos.join(",")).length };
+      }, INFORMATIVOS);
+      assert.ok(r.total > 10, "faltan elementos informativos que comprobar");
+      assert.deepEqual(r.pequenos, [], `texto de menos de 13 px:\n${r.pequenos.join("\n")}`);
+      assert.deepEqual(r.flojos, [], `texto informativo de menos de 14 px:\n${r.flojos.join("\n")}`);
+    } finally { await cerrar(); }
+  });
+}
+
+test("a 390px los datos de la portada (ciudad y estado) no se montan: van uno debajo del otro", async () => {
+  const { page, cerrar } = await abrir("index.html", { ancho: 390, hora: VIERNES, respuestas: { datos: datosApi() } });
+  try {
+    const [izq, der] = await page.locator(".portada__meta p").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((b) => ({ top: b.top, bottom: b.bottom })));
+    assert.ok(der.top >= izq.bottom, `el estado empieza en ${der.top} y la ciudad acaba en ${izq.bottom}`);
+  } finally { await cerrar(); }
+});
+
+test("los sellos vacíos del pasaporte tienen contraste de 5:1 o más", async () => {
+  const { page, cerrar } = await abrir("index.html", { ancho: 390 });
+  try {
+    const ratio = await page.locator(".club__sellos .sello--vacio").first().evaluate((el) => {
+      const rgb = (c) => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => {
+        const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+      };
+      let fondo = el, bg = "rgba(0, 0, 0, 0)";
+      while (fondo && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { bg = getComputedStyle(fondo).backgroundColor; fondo = fondo.parentElement; }
+      const a = lum(rgb(getComputedStyle(el).color)), b = lum(rgb(bg));
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    assert.ok(ratio >= 5, `contraste ${ratio.toFixed(2)}:1`);
+  } finally { await cerrar(); }
+});

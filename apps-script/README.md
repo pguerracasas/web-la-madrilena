@@ -82,6 +82,8 @@ Si falta alguna de las dos, los encargos se guardan igual, pero no se puede paga
 | `fechas_fuertes` | `2027-03-19,2027-05-02,…` | Días con señal obligatoria, separados por comas (AAAA-MM-DD) |
 | `email_avisos` | *(vacío)* | Si pones un correo, llega un aviso por cada encargo nuevo |
 
+Stripe no admite cobros de menos de 0,50 €, así que si la señal sale por debajo (por ejemplo, el 30 % de 1 €), se cobran 0,50 €.
+
 ## 7. Probar un pago con la tarjeta de prueba
 
 Con la clave `sk_test_…`, haz un encargo de 30 € o más en la web. Te llevará a Stripe. Paga con:

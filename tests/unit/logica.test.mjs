@@ -11,7 +11,7 @@ const L = ctx;
 
 const AHORA = new Date("2027-01-05T10:00:00Z");
 const base = () => ({
-  codigo: "R-1234", nombre: "Ana", movil: "+34 600 11 22 33", tienda: "Centro", fecha: "2027-01-10",
+  codigo: "R-1234", nombre: "Ana", movil: "+34 600 11 22 33", tienda: "churruca", fecha: "2027-01-10",
   lineas: [{ id: "milhojas", cantidad: 1 }, { id: "canitas", cantidad: 2 }], notas: "", total: 1,
 });
 const mk = (extra = {}) => ({
@@ -213,4 +213,14 @@ test("limpiar_ tabulador y retorno de carro; rgpd verdadero", () => {
   assert.ok(L.validar_("socio", { nombre: "A", movil: "600112233", cp: "36201", rgpd: "no" }).includes("rgpd"));
   assert.ok(L.validar_("empresa", { empresa: "a", contacto: "b", telefono: "c", direccion: "d", rgpd: "no" }).includes("rgpd"));
   assert.equal(L.validar_("empresa", { empresa: "a", contacto: "b", telefono: "c", direccion: "d", rgpd: "sí" }).length, 0);
+});
+
+test("encargo: la tienda tiene que ser churruca o rosalia", () => {
+  for (const t of ["churruca", "rosalia", " Rosalia "]) assert.deepEqual(Array.from(L.validar_("encargo", { ...base(), tienda: t })), [], t);
+  for (const t of ["Centro", "", "<script>", null, "rosalía de castro"]) {
+    assert.deepEqual(Array.from(L.validar_("encargo", { ...base(), tienda: t })), ["tienda"], String(t));
+  }
+  const r = L.prepararEncargo_({ ...base(), tienda: " Rosalia " }, mk());
+  assert.equal(r.ok, true);
+  assert.equal(r.fila.tienda, "rosalia");
 });

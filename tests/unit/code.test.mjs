@@ -30,10 +30,11 @@ function stripeFalso() {
   return fn;
 }
 
-function montar(opciones = {}) {
+function montar(opciones = {}, antes) {
   const stripe = stripeFalso();
   const g = crearEntorno({ stripe, ...opciones });
   g.stripeFalso = stripe;
+  if (antes) antes(g);
   g.ctx.asegurarHojas_();
   const cat = g.hoja("Catalogo");
   cat.appendRow(["milhojas", "Milhojas", "Pastelería", "kg", 26, "si", "img/milhojas", "Hojaldre", "si"]);
@@ -379,4 +380,164 @@ test("instalarDisparadores deja un disparador de cada tipo", () => {
   g.ctx.instalarDisparadores();
   assert.deepEqual(g.disparadores.map((t) => [t.fn, t.tipo]).sort(), [["alEditar", "edicion"], ["revisarPagosPendientes", "cada10"]]);
   assert.ok(g.hoja("Encargos"));
+});
+
+// ───────── Ronda de correcciones 1 ─────────
+const posts = (g) => g.peticiones.filter((p) => p.opciones.method === "post");
+const gets = (g) => g.peticiones.filter((p) => p.opciones.method === "get");
+const tarta = (extra = {}) => encargo({ lineas: [{ id: "tarta", cantidad: 1 }], ...extra });
+const isoHace = (min) => new Date(Date.now() - min * 60000).toISOString();
+
+test("doble toque mientras se crea la sesión: una sola sesión y la segunda respuesta queda pendiente", () => {
+  const g = montar();
+  let b = null, marca = null;
+  const base = g.estado.stripe;
+  g.estado.stripe = (url, op) => {
+    if (op.method === "post" && !b) {
+      marca = g.hoja("Encargos").objetos()[0].stripe_session;
+      b = g.post(tarta());
+      assert.deepEqual(g.get({ accion: "verificar", session_id: marca }), { ok: false, error: "no_encontrado" });
+    }
+    return base(url, op);
+  };
+  const a = g.post(tarta());
+  assert.match(marca, /^creando:\d{4}-\d{2}-\d{2}T/);
+  assert.deepEqual(b, { ok: true, duplicado: true, codigo: "R-1234", total: 22, senal: { obligatoria: true, importe: 6.6 }, pagoPendiente: true });
+  assert.equal(a.pagoUrl, "https://checkout.stripe.test/cs_test_1");
+  assert.equal(posts(g).length, 1);
+  assert.equal(g.hoja("Encargos").objetos()[0].stripe_session, "cs_test_1");
+  // Después, en el otro orden: la sesión ya está guardada y se reutiliza.
+  assert.equal(g.post(tarta()).pagoUrl, "https://checkout.stripe.test/cs_test_1");
+  assert.equal(posts(g).length, 1);
+});
+
+test("marca creando: reciente bloquea, antigua se trata como sin sesión; verificar y revisar la ignoran", () => {
+  const g = montar();
+  g.estado.stripe = () => ({ code: 500, body: {} });
+  assert.equal(g.post(tarta()).pagoError, true);
+  const h = g.hoja("Encargos");
+  const col = h.columna("stripe_session");
+  assert.equal(h.celda(2, col), "", "el fallo de Stripe borra la marca");
+  g.estado.stripe = g.stripeFalso;
+  h.poner(2, col, "creando:" + isoHace(1));
+  assert.equal(g.post(tarta()).pagoPendiente, true);
+  g.ctx.revisarPagosPendientes();
+  assert.equal(g.peticiones.length, 1, "revisar no consulta marcas");
+  h.poner(2, col, "creando:" + isoHace(3));
+  const r = g.post(tarta());
+  assert.equal(r.pagoUrl, "https://checkout.stripe.test/cs_test_1");
+  assert.equal(h.celda(2, col), "cs_test_1");
+});
+
+test("pestaña Encargos del prototipo: se añaden las columnas que faltan", () => {
+  const proto = ["recibido", "nombre", "tienda", "fecha", "detalle", "total", "notas", "estado"];
+  const g = montar({}, (g) => {
+    const h = g.libro.insertSheet("Encargos");
+    h.appendRow(proto);
+    h.appendRow([g.fecha("2026-01-01T10:00:00Z"), "Antiguo", "Centro", "2026-01-03", "• 1 tarta", 20, "", "recogido"]);
+  });
+  const h = g.hoja("Encargos");
+  assert.deepEqual(h.datos[0].slice(0, proto.length), proto);
+  for (const c of ["codigo", "movil", "lineas_json", "pago_estado", "stripe_session", "recordatorio", "senal_importe"]) assert.ok(h.datos[0].includes(c), c);
+  const r = g.post(tarta());
+  assert.equal(r.ok, true);
+  assert.equal(r.pagoUrl, "https://checkout.stripe.test/cs_test_1");
+  const [viejo, f] = h.objetos();
+  assert.equal(viejo.nombre, "Antiguo");
+  assert.equal(f.codigo, "R-1234");
+  assert.equal(f.movil, "600112233");
+  assert.equal(f.lineas_json, JSON.stringify([{ id: "tarta", cantidad: 1 }]));
+  assert.equal(f.pago_estado, "pendiente");
+  assert.equal(f.stripe_session, "cs_test_1");
+  assert.match(h.formulas[`3,${h.columna("recordatorio")}`], /^=HYPERLINK/);
+  assert.throws(() => g.ctx.poner_("Encargos", 3, "no_existe", 1));
+});
+
+test("la fila se busca otra vez por código antes de escribir después del bloqueo", () => {
+  const g = montar();
+  g.post(encargo({ codigo: "R-0001", movil: "600000001" }));
+  const h = g.hoja("Encargos");
+  const base = g.estado.stripe;
+  g.estado.stripe = (url, op) => {
+    if (op.method === "post") h.datos.splice(1, 1); // alguien borra la fila de arriba mientras se paga
+    return base(url, op);
+  };
+  const r = g.post(tarta());
+  assert.ok(r.pagoUrl);
+  const filas = h.objetos();
+  assert.equal(filas.length, 1);
+  assert.equal(filas[0].codigo, "R-1234");
+  assert.equal(filas[0].stripe_session, "cs_test_1");
+
+  g.estado.stripe = (url, op) => {
+    if (op.method === "post") h.datos.splice(h.datos.findIndex((x) => x[1] === "R-2000"), 1);
+    return base(url, op);
+  };
+  const borrada = g.post(tarta({ codigo: "R-2000" }));
+  assert.equal(borrada.ok, true);
+  assert.equal(borrada.pagoError, true);
+  assert.equal("pagoUrl" in borrada, false);
+  assert.equal(h.objetos().length, 1);
+  assert.equal(h.objetos()[0].stripe_session, "cs_test_1", "no escribe en otra fila");
+});
+
+test("duplicado: cancelado, importe de la fila guardada y sesión complete sin pagar", () => {
+  const g = montar();
+  g.post(encargo());
+  const h = g.hoja("Encargos");
+  h.poner(2, h.columna("estado"), " Cancelado ");
+  assert.deepEqual(g.post(encargo()), { ok: false, error: "cancelado" });
+
+  g.estado.stripe = () => ({ code: 500, body: {} });
+  assert.equal(g.post(encargo({ codigo: "R-0002", pagarAhora: true })).pagoError, true);
+  assert.equal(g.post(tarta({ codigo: "R-0003" })).pagoError, true);
+  g.estado.stripe = g.stripeFalso;
+  const a = g.post(encargo({ codigo: "R-0002" }));
+  assert.ok(a.pagoUrl);
+  let p = new URLSearchParams(posts(g).at(-1).opciones.payload);
+  assert.equal(p.get("line_items[0][price_data][unit_amount]"), "310");
+  assert.equal(p.get("line_items[0][price_data][product_data][name]"), "Encargo R-0002");
+  const b = g.post(tarta({ codigo: "R-0003", pagarAhora: true }));
+  assert.ok(b.pagoUrl);
+  p = new URLSearchParams(posts(g).at(-1).opciones.payload);
+  assert.equal(p.get("line_items[0][price_data][unit_amount]"), "660");
+  assert.equal(p.get("line_items[0][price_data][product_data][name]"), "Señal encargo R-0003");
+
+  const id = h.objetos()[2].stripe_session;
+  Object.assign(g.stripeFalso.sesiones[id], { status: "complete", payment_status: "unpaid" });
+  const n = posts(g).length;
+  const c = g.post(tarta({ codigo: "R-0003" }));
+  assert.equal(c.pagoPendiente, true);
+  assert.equal("pagoUrl" in c, false);
+  assert.equal(posts(g).length, n);
+  assert.equal(h.objetos()[2].stripe_session, id);
+});
+
+test("revisarPagosPendientes deja de consultar las sesiones caducadas", () => {
+  const g = montar();
+  g.post(tarta());
+  g.stripeFalso.sesiones.cs_test_1.status = "expired";
+  g.ctx.revisarPagosPendientes();
+  const [f] = g.hoja("Encargos").objetos();
+  assert.equal(f.stripe_session, "");
+  assert.equal(f.pago_estado, "pendiente");
+  const n = gets(g).length;
+  g.ctx.revisarPagosPendientes();
+  assert.equal(gets(g).length, n);
+  assert.equal(g.post(tarta()).pagoUrl, "https://checkout.stripe.test/cs_test_2", "un nuevo envío crea otra sesión");
+});
+
+test("señal por debajo del mínimo de Stripe: se cobran 0,50 €", () => {
+  const g = montar();
+  g.hoja("Catalogo").appendRow(["pan", "Pan", "Pan", "ud", 1, "no", "", "", "si"]);
+  ajuste(g, "fechas_fuertes", F);
+  const r = g.post(encargo({ lineas: [{ id: "pan", cantidad: 1 }] }));
+  assert.equal(r.senal.importe, 0.3);
+  assert.ok(r.pagoUrl);
+  assert.equal(new URLSearchParams(posts(g)[0].opciones.payload).get("line_items[0][price_data][unit_amount]"), "50");
+});
+
+test("encargo con tienda desconocida: validación", () => {
+  const g = montar();
+  assert.deepEqual(g.post(encargo({ tienda: "Centro" })), { ok: false, error: "validacion", campos: ["tienda"] });
 });

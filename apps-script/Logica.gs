@@ -131,6 +131,12 @@ function vacio_(v) {
   return String(v == null ? "" : v).trim() === "";
 }
 
+var TIENDAS_IDS_ = ["churruca", "rosalia"];
+
+function idTienda_(v) {
+  return String(v == null ? "" : v).trim().toLowerCase();
+}
+
 function validar_(accion, d) {
   d = d || {};
   var mal = [];
@@ -142,7 +148,7 @@ function validar_(accion, d) {
   } else if (accion === "encargo") {
     if (vacio_(d.nombre)) mal.push("nombre");
     if (!normalizarMovil_(d.movil)) mal.push("movil");
-    if (vacio_(d.tienda)) mal.push("tienda");
+    if (TIENDAS_IDS_.indexOf(idTienda_(d.tienda)) === -1) mal.push("tienda");
     if (!fechaValida_(d.fecha)) mal.push("fecha");
     if (!Array.isArray(d.lineas) || d.lineas.length < 1) mal.push("lineas");
     if (!/^R-\d{4}$/.test(String(d.codigo == null ? "" : d.codigo))) mal.push("codigo");
@@ -263,7 +269,7 @@ function prepararEncargo_(datos, ctx) {
       codigo: limpiar_(datos.codigo),
       nombre: limpiar_(datos.nombre),
       movil: movil,
-      tienda: limpiar_(datos.tienda),
+      tienda: idTienda_(datos.tienda),
       fecha: fecha,
       lineas_json: JSON.stringify(lineas),
       detalle: detalle,

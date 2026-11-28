@@ -12,6 +12,8 @@ class Hoja {
   getLastRow() { return this.datos.length; }
   getLastColumn() { return Math.max(0, ...this.datos.map((r) => r.length)); }
   getMaxRows() { return 1000; }
+  getMaxColumns() { return Math.max(26, this.getLastColumn()); }
+  insertColumnsAfter() {}
   setFrozenRows() {}
   appendRow(fila) { this.datos.push([...fila]); return this; }
   celda(r, c) { return (this.datos[r - 1] || [])[c - 1] ?? ""; }

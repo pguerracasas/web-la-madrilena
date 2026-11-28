@@ -1,0 +1,382 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { crearEntorno } from "./gas-falso.mjs";
+
+const FUERTES = ["2027-03-19", "2027-05-02", "2027-11-01", "2027-12-24", "2027-12-31", "2028-01-05"];
+const isoMadrid = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(d);
+// Una fecha de recogida válida (dentro de plazo) que no sea fecha fuerte por defecto.
+function fechaRecogida(dias = 5) {
+  let f;
+  do { f = isoMadrid(new Date(Date.now() + dias++ * 86400000)); } while (FUERTES.includes(f));
+  return f;
+}
+const F = fechaRecogida();
+
+// Stripe falso: crea sesiones cs_test_N y responde a GET con lo que haya en `sesiones`.
+function stripeFalso() {
+  const sesiones = {};
+  let n = 0;
+  const fn = (url, op) => {
+    if (op.method === "post") {
+      const id = "cs_test_" + ++n;
+      const p = new URLSearchParams(op.payload);
+      sesiones[id] = { id, url: "https://checkout.stripe.test/" + id, status: "open", payment_status: "unpaid", amount_total: +p.get("line_items[0][price_data][unit_amount]"), metadata: { codigo: p.get("metadata[codigo]") } };
+      return { code: 200, body: sesiones[id] };
+    }
+    const id = decodeURIComponent(url.split("/").pop());
+    return sesiones[id] ? { code: 200, body: sesiones[id] } : { code: 404, body: { error: { message: "No such session" } } };
+  };
+  fn.sesiones = sesiones;
+  return fn;
+}
+
+function montar(opciones = {}) {
+  const stripe = stripeFalso();
+  const g = crearEntorno({ stripe, ...opciones });
+  g.stripeFalso = stripe;
+  g.ctx.asegurarHojas_();
+  const cat = g.hoja("Catalogo");
+  cat.appendRow(["milhojas", "Milhojas", "Pastelería", "kg", 26, "si", "img/milhojas", "Hojaldre", "si"]);
+  cat.appendRow(["canitas", "Cañitas", "Pastelería", "ud", "1,55", "no", "", "Crema", true]);
+  cat.appendRow(["empanada", "Empanada", "Empanadas", "ud", 15, false, "", "", "si"]);
+  cat.appendRow(["tarta", "Tarta con mensaje", "Pastelería", "ud", 22, "sí", "", "", "si"]);
+  cat.appendRow(["oculto", "Oculto", "Pan", "ud", 1, "no", "", "", "no"]);
+  g.hoja("Carta").appendRow(["canitas", "no", ""]);
+  g.hoja("Carta").appendRow(["milhojas", "si", 20]);
+  g.hoja("Horno").appendRow([6, "9:05", "Cañitas"]);
+  g.hoja("Horno").appendRow(["2", "11:20", "Milhojas"]);
+  g.hoja("Especialidades").appendRow(["Milhojas", "La de siempre"]);
+  return g;
+}
+const ajuste = (g, clave, valor) => {
+  const h = g.hoja("Ajustes");
+  const i = h.datos.findIndex((r) => r[0] === clave);
+  if (i === -1) h.appendRow([clave, valor]); else h.datos[i][1] = valor;
+};
+const encargo = (extra = {}) => ({
+  accion: "encargo", codigo: "R-1234", nombre: "Ana", movil: "+34 600 11 22 33", tienda: "churruca", fecha: F,
+  lineas: [{ id: "canitas", cantidad: 2 }], notas: "sin azúcar", ...extra,
+});
+const socio = (extra = {}) => ({ accion: "socio", nombre: "Luis", movil: "611 22 33 44", cp: "36201", rgpd: true, comunicaciones: "si", tienda: "rosalia", pasaporte: "papel", ...extra });
+
+test("las pestañas se crean con cabeceras y Ajustes por defecto", () => {
+  const g = crearEntorno();
+  g.ctx.asegurarHojas_();
+  assert.deepEqual(g.hoja("Encargos").datos[0], ["recibido", "codigo", "nombre", "movil", "tienda", "fecha", "lineas_json", "detalle", "total",
+    "senal_obligatoria", "senal_importe", "pago_estado", "stripe_session", "estado", "recordatorio", "notas"]);
+  assert.deepEqual(g.hoja("Socios").datos[0], ["fecha_alta", "numero", "nombre", "movil", "cp", "cumple", "tienda", "pasaporte", "rgpd",
+    "comunicaciones", "sellos", "notas"]);
+  assert.deepEqual(g.hoja("PagoPrevio").datos[0], ["movil", "motivo", "fecha", "activo"]);
+  assert.ok(g.hoja("Empresas").datos[0].includes("codigo"));
+  assert.deepEqual(Object.fromEntries(g.hoja("Ajustes").datos.slice(1)), {
+    apertura_carta: "jue 12:00", cierre_carta: "vie 20:00", temporada: "no", senal_pct: 30, senal_minimo: 30,
+    fechas_fuertes: FUERTES.join(","), email_avisos: "",
+  });
+  g.ctx.asegurarHojas_();
+  assert.equal(g.hoja("Ajustes").datos.length, 8, "no duplica los ajustes");
+});
+
+test("datos: forma de la respuesta y sin datos personales", () => {
+  const g = montar();
+  ajuste(g, "email_avisos", "obrador@ejemplo.test");
+  assert.equal(g.post(socio()).ok, true);
+  assert.equal(g.post(encargo({ nombre: "Marta Secreta", lineas: [{ id: "milhojas", cantidad: 3 }] })).ok, true);
+  const r = g.get({ accion: "datos" });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.catalogo.map((p) => p.id), ["milhojas", "canitas", "empanada", "tarta"]);
+  assert.deepEqual(r.catalogo[1], { id: "canitas", nombre: "Cañitas", categoria: "Pastelería", unidad: "ud", precio: 1.55, personalizado: false, foto: "", descripcion: "Crema" });
+  assert.equal(r.catalogo[3].personalizado, true);
+  assert.equal(r.catalogo[0].foto, "img/milhojas");
+  assert.deepEqual(r.carta, { productos: ["canitas", "milhojas"], pieza: { id: "milhojas", unidades: 20 } });
+  assert.deepEqual(r.hornadas, [{ dia: 6, hora: "09:05", producto: "Cañitas" }, { dia: 2, hora: "11:20", producto: "Milhojas" }]);
+  assert.deepEqual(r.especialidades, [{ nombre: "Milhojas", descripcion: "La de siempre" }]);
+  assert.equal(r.quedan, 17);
+  assert.equal(r.ajustes.senal_pct, 30);
+  assert.equal(r.ajustes.temporada, false);
+  assert.deepEqual(r.ajustes.fechas_fuertes, FUERTES);
+  assert.equal("email_avisos" in r.ajustes, false);
+  const texto = JSON.stringify(r);
+  for (const s of ["Marta", "600112233", "611223344", "Luis", "obrador@", "R-1234", "1874-"]) assert.ok(!texto.includes(s), s);
+});
+
+test("datos: Ajustes con fecha como Date y 30 % como 0,3", () => {
+  const g = montar();
+  ajuste(g, "fechas_fuertes", g.fecha(F + "T10:00:00Z"));
+  ajuste(g, "senal_pct", 0.3);
+  ajuste(g, "temporada", false);
+  const r = g.get({ accion: "datos" });
+  assert.deepEqual(r.ajustes.fechas_fuertes, [F]);
+  assert.equal(r.ajustes.senal_pct, 30);
+  const e = g.post(encargo());
+  assert.equal(e.ok, true);
+  assert.deepEqual(e.senal, { obligatoria: true, motivos: ["fecha_fuerte"], importe: 0.93 });
+  assert.equal(g.peticiones.length, 1);
+  assert.equal(new URLSearchParams(g.peticiones[0].opciones.payload).get("line_items[0][price_data][unit_amount]"), "93");
+});
+
+test("socio: alta correlativa y duplicado con otra forma del móvil", () => {
+  const g = montar();
+  const a = g.post(socio());
+  assert.deepEqual(a, { ok: true, numero: "1874-0001" });
+  assert.deepEqual(g.post(socio({ movil: "622000111", tienda: "<script>" })), { ok: true, numero: "1874-0002" });
+  const d = g.post(socio({ movil: "+34 611-223-344", nombre: "Otro" }));
+  assert.deepEqual(d, { ok: true, duplicado: true });
+  const filas = g.hoja("Socios").objetos();
+  assert.equal(filas.length, 2);
+  assert.equal(filas[0].movil, "611223344");
+  assert.equal(filas[0].tienda, "rosalia");
+  assert.equal(filas[1].tienda, "");
+  assert.equal(filas[0].rgpd, "si");
+  assert.equal(filas[0].comunicaciones, "si");
+  assert.equal(filas[0].sellos, 0);
+  assert.ok(g.bloqueo.esperas >= 3 && g.bloqueo.liberados === g.bloqueo.esperas);
+  const mal = g.post(socio({ movil: "600", rgpd: false }));
+  assert.equal(mal.ok, false);
+  assert.equal(mal.error, "validacion");
+  assert.deepEqual(mal.campos, ["movil", "rgpd"]);
+  const inj = g.post(socio({ movil: "633000111", nombre: "=IMPORTXML(1)" }));
+  assert.equal(inj.ok, true);
+  assert.equal(g.hoja("Socios").objetos()[2].nombre, "'=IMPORTXML(1)");
+});
+
+test("encargo sin señal: fila, recordatorio y correo, sin Stripe", () => {
+  const g = montar();
+  ajuste(g, "email_avisos", "obrador@ejemplo.test");
+  const r = g.post(encargo());
+  assert.equal(r.ok, true);
+  assert.equal(r.codigo, "R-1234");
+  assert.equal(r.total, 3.1);
+  assert.equal(r.senal.obligatoria, false);
+  assert.equal(r.quedan, 20);
+  assert.equal("pagoUrl" in r, false);
+  assert.equal(g.peticiones.length, 0);
+  const h = g.hoja("Encargos");
+  const [f] = h.objetos();
+  assert.equal(f.codigo, "R-1234");
+  assert.equal(f.movil, "600112233");
+  assert.equal(f.fecha, F);
+  assert.equal(f.pago_estado, "no_requerido");
+  assert.equal(f.estado, "nuevo");
+  assert.equal(f.total, 3.1);
+  assert.equal(f.notas, "sin azúcar");
+  assert.equal(Object.prototype.toString.call(f.recibido), "[object Date]");
+  const bruta = h.formulas[`2,${h.columna("recordatorio")}`];
+  assert.ok(bruta.match(/"([^"]*)"/g).every((t) => t.length <= 202), "trozos de texto cortos");
+  const formula = bruta.replace(/"&"/g, "");
+  assert.match(formula, /^=HYPERLINK\("https:\/\/wa\.me\/34600112233\?text=[^"]+","Enviar recordatorio"\)$/);
+  const texto = decodeURIComponent(formula.match(/text=([^"]+)/)[1]);
+  assert.match(texto, /^Hola Ana, te recordamos tu encargo R-1234 para el (lunes|martes|miércoles|jueves|viernes|sábado|domingo) \d{1,2} de [a-z]+ en Churruca\. Te lo guardamos hasta las 13:00\. ¡Gracias! La Madrileña$/);
+  assert.equal(g.correos.length, 1);
+  assert.equal(g.correos[0][0], "obrador@ejemplo.test");
+  assert.equal(g.correos[0][1], "Nuevo encargo R-1234");
+  assert.match(g.correos[0][2], /Cañitas/);
+});
+
+test("encargo: un fallo del correo no pierde el pedido", () => {
+  const g = montar();
+  ajuste(g, "email_avisos", "obrador@ejemplo.test");
+  g.ctx.MailApp.sendEmail = () => { throw new Error("cuota"); };
+  assert.equal(g.post(encargo()).ok, true);
+  assert.equal(g.hoja("Encargos").objetos().length, 1);
+});
+
+test("encargo con señal: sesión de Stripe con importe en céntimos y pagoUrl", () => {
+  const g = montar();
+  const antes = Math.floor(Date.now() / 1000);
+  const r = g.post(encargo({ lineas: [{ id: "empanada", cantidad: 2 }] }));
+  assert.equal(r.ok, true);
+  assert.equal(r.total, 30);
+  assert.deepEqual(r.senal, { obligatoria: true, motivos: ["importe"], importe: 9 });
+  assert.equal(r.pagoUrl, "https://checkout.stripe.test/cs_test_1");
+  assert.equal(g.peticiones.length, 1);
+  const { url, opciones } = g.peticiones[0];
+  assert.equal(url, "https://api.stripe.com/v1/checkout/sessions");
+  assert.equal(opciones.method, "post");
+  assert.equal(opciones.muteHttpExceptions, true);
+  assert.equal(opciones.headers.Authorization, "Bearer sk_test_FALSA123");
+  const p = new URLSearchParams(opciones.payload);
+  assert.equal(p.get("mode"), "payment");
+  assert.equal(p.get("line_items[0][quantity]"), "1");
+  assert.equal(p.get("line_items[0][price_data][currency]"), "eur");
+  assert.equal(p.get("line_items[0][price_data][unit_amount]"), "900");
+  assert.equal(p.get("line_items[0][price_data][product_data][name]"), "Señal encargo R-1234");
+  assert.equal(p.get("metadata[codigo]"), "R-1234");
+  assert.equal(p.get("locale"), "es");
+  assert.equal(p.get("success_url"), "https://web.test/pago-ok.html?session_id={CHECKOUT_SESSION_ID}");
+  assert.equal(p.get("cancel_url"), "https://web.test/pago-cancelado.html?codigo=R-1234");
+  const exp = +p.get("expires_at");
+  assert.ok(exp >= antes + 7200 && exp <= antes + 7205, String(exp - antes));
+  const [f] = g.hoja("Encargos").objetos();
+  assert.equal(f.pago_estado, "pendiente");
+  assert.equal(f.stripe_session, "cs_test_1");
+  assert.equal(f.senal_obligatoria, "si");
+  assert.equal(f.senal_importe, 9);
+});
+
+test("encargo con pagarAhora: cobra el total", () => {
+  const g = montar();
+  const r = g.post(encargo({ pagarAhora: true }));
+  assert.equal(r.ok, true);
+  assert.equal(r.senal.obligatoria, false);
+  assert.ok(r.pagoUrl);
+  const p = new URLSearchParams(g.peticiones[0].opciones.payload);
+  assert.equal(p.get("line_items[0][price_data][unit_amount]"), "310");
+  assert.equal(p.get("line_items[0][price_data][product_data][name]"), "Encargo R-1234");
+});
+
+test("Stripe falla o falta la clave: ok con pagoError y la fila se queda pendiente", () => {
+  const g = montar();
+  g.estado.stripe = () => ({ code: 402, body: { error: { message: "Your card was declined" } } });
+  const r = g.post(encargo({ lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.deepEqual(r, { ok: true, codigo: "R-1234", total: 22, senal: { obligatoria: true, motivos: ["personalizado"], importe: 6.6 }, quedan: 20, pagoError: true });
+  const [f] = g.hoja("Encargos").objetos();
+  assert.equal(f.pago_estado, "pendiente");
+  assert.equal(f.stripe_session, "");
+
+  g.estado.stripe = () => { throw new Error("DNS error"); };
+  const r2 = g.post(encargo({ codigo: "R-2222", lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.equal(r2.ok, true);
+  assert.equal(r2.pagoError, true);
+
+  const sin = montar({ propiedades: { SITE_URL: "https://web.test" } });
+  const r3 = sin.post(encargo({ lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.equal(r3.ok, true);
+  assert.equal(r3.pagoError, true);
+  assert.equal(sin.peticiones.length, 0);
+  assert.equal(sin.hoja("Encargos").objetos().length, 1);
+  for (const e of [...g.errores, ...sin.errores]) assert.ok(!e.includes("sk_test_FALSA123"), "nunca se registra la clave");
+});
+
+test("encargo duplicado: no crea otra fila; si falta pagar, reutiliza la sesión abierta", () => {
+  const g = montar();
+  assert.equal(g.post(encargo()).ok, true);
+  const d = g.post(encargo({ total: 1 }));
+  assert.deepEqual(d, { ok: true, duplicado: true, codigo: "R-1234", total: 3.1, senal: { obligatoria: false, importe: 0.93 } });
+  assert.equal(g.hoja("Encargos").objetos().length, 1);
+
+  const s = g.post(encargo({ codigo: "R-5555", lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.equal(s.pagoUrl, "https://checkout.stripe.test/cs_test_1");
+  const otra = g.post(encargo({ codigo: "R-5555", lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.equal(otra.duplicado, true);
+  assert.equal(otra.pagoUrl, "https://checkout.stripe.test/cs_test_1");
+  assert.equal(g.peticiones.filter((p) => p.opciones.method === "post").length, 1, "no crea una segunda sesión");
+  assert.equal(g.hoja("Encargos").objetos().length, 2);
+
+  g.stripeFalso.sesiones.cs_test_1.payment_status = "paid";
+  g.stripeFalso.sesiones.cs_test_1.status = "complete";
+  const pagado = g.post(encargo({ codigo: "R-5555", lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.equal(pagado.duplicado, true);
+  assert.equal(pagado.pagado, true);
+  assert.equal("pagoUrl" in pagado, false);
+  assert.equal(g.hoja("Encargos").objetos()[1].pago_estado, "pagado");
+
+  assert.equal(g.post(encargo({ movil: "699999999" })).error, "codigo_en_uso");
+});
+
+test("encargo: pieza agotada y validación", () => {
+  const g = montar();
+  assert.equal(g.post(encargo({ lineas: [{ id: "milhojas", cantidad: 19 }] })).ok, true);
+  const r = g.post(encargo({ codigo: "R-0002", movil: "600000002", lineas: [{ id: "milhojas", cantidad: 2 }] }));
+  assert.deepEqual(r, { ok: false, error: "agotada", quedan: 1 });
+  assert.equal(g.hoja("Encargos").objetos().length, 1);
+  const v = g.post(encargo({ codigo: "X" }));
+  assert.equal(v.ok, false);
+  assert.equal(v.error, "validacion");
+  assert.deepEqual(v.campos, ["codigo"]);
+  assert.equal(g.post(encargo({ codigo: "R-0003", lineas: [{ id: "oculto", cantidad: 1 }] })).error, "producto");
+});
+
+test("verificar: pagado, metadatos que no coinciden y sesión desconocida", () => {
+  const g = montar();
+  const r = g.post(encargo({ lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.equal(r.pagoUrl, "https://checkout.stripe.test/cs_test_1");
+  assert.deepEqual(g.get({ accion: "verificar", session_id: "cs_test_1" }), { ok: true, pagado: false, codigo: "R-1234" });
+
+  g.stripeFalso.sesiones.cs_test_1.metadata.codigo = "R-9999";
+  g.stripeFalso.sesiones.cs_test_1.payment_status = "paid";
+  const mal = g.get({ accion: "verificar", session_id: "cs_test_1" });
+  assert.equal(mal.ok, false);
+  assert.equal(g.hoja("Encargos").objetos()[0].pago_estado, "pendiente");
+
+  g.stripeFalso.sesiones.cs_test_1.metadata.codigo = "R-1234";
+  const ok = g.get({ accion: "verificar", session_id: "cs_test_1" });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.pagado, true);
+  assert.equal(ok.codigo, "R-1234");
+  assert.equal(g.hoja("Encargos").objetos()[0].pago_estado, "pagado");
+  assert.equal(g.get({ accion: "verificar", session_id: "cs_test_1" }).pagado, true, "idempotente");
+
+  assert.deepEqual(g.get({ accion: "verificar", session_id: "cs_test_nada" }), { ok: false, error: "no_encontrado" });
+  assert.deepEqual(g.get({ accion: "verificar", session_id: "" }), { ok: false, error: "no_encontrado" });
+});
+
+test("revisarPagosPendientes marca como pagadas las sesiones cobradas", () => {
+  const g = montar();
+  g.post(encargo({ lineas: [{ id: "tarta", cantidad: 1 }] }));
+  g.post(encargo({ codigo: "R-0002", lineas: [{ id: "tarta", cantidad: 1 }] }));
+  g.stripeFalso.sesiones.cs_test_2.payment_status = "paid";
+  g.ctx.revisarPagosPendientes();
+  assert.deepEqual(g.hoja("Encargos").objetos().map((f) => f.pago_estado), ["pendiente", "pagado"]);
+});
+
+test("alEditar no_recogido añade a PagoPrevio y el siguiente encargo exige señal", () => {
+  const g = montar();
+  assert.deepEqual(g.get({ accion: "cliente", movil: "600112233" }), { ok: true, pagoPrevio: false });
+  g.post(encargo());
+  const h = g.hoja("Encargos");
+  const col = h.columna("estado");
+  h.poner(2, col, " No recogido ");
+  g.ctx.alEditar({ range: h.getRange(2, col), value: " No recogido " });
+  g.ctx.alEditar({ range: h.getRange(2, col), value: "no_recogido" });
+  const pp = g.hoja("PagoPrevio").objetos();
+  assert.equal(pp.length, 1);
+  assert.equal(pp[0].movil, "600112233");
+  assert.equal(pp[0].motivo, "no_recogido R-1234");
+  assert.equal(pp[0].activo, "si");
+  assert.equal(g.get({ accion: "cliente", movil: "0034 600 11 22 33" }).pagoPrevio, true);
+  g.ctx.alEditar({ range: h.getRange(2, h.columna("notas")), value: "no_recogido" });
+  g.ctx.alEditar({ range: g.hoja("Socios").getRange(1, 1), value: "no_recogido" });
+  assert.equal(g.hoja("PagoPrevio").objetos().length, 1);
+
+  const r = g.post(encargo({ codigo: "R-7777" }));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.senal.motivos, ["pago_previo"]);
+  assert.ok(r.pagoUrl);
+
+  g.hoja("PagoPrevio").datos[1][3] = "no";
+  assert.equal(g.get({ accion: "cliente", movil: "600112233" }).pagoPrevio, false);
+});
+
+test("empresa: código E- y fila", () => {
+  const g = montar();
+  const r = g.post({ accion: "empresa", empresa: "Acme", contacto: "Eva", telefono: "986000000", direccion: "Rúa 1", rgpd: "si", personas: 10, formato: "desayuno" });
+  assert.equal(r.ok, true);
+  assert.match(r.codigo, /^E-\d{4}$/);
+  const [f] = g.hoja("Empresas").objetos();
+  assert.equal(f.codigo, r.codigo);
+  assert.equal(f.empresa, "Acme");
+  assert.equal(f.estado, "nuevo");
+  assert.equal(g.post({ accion: "empresa", empresa: "Acme" }).error, "validacion");
+});
+
+test("errores: excepción inesperada, JSON roto y acción desconocida", () => {
+  const g = montar();
+  g.libro.getSheetByName = () => { throw new Error("Service Spreadsheets failed at line 42"); };
+  const r = g.get({ accion: "datos" });
+  assert.deepEqual(r, { ok: false, error: "interno" });
+  assert.deepEqual(g.post(socio()), { ok: false, error: "interno" });
+  assert.ok(g.errores.length >= 2);
+  const h = montar();
+  assert.deepEqual(h.post("{no es json"), { ok: false, error: "peticion" });
+  assert.deepEqual(h.post({ accion: "borrar" }), { ok: false, error: "accion" });
+  assert.deepEqual(h.get({ accion: "nada" }), { ok: false, error: "accion" });
+  assert.deepEqual(JSON.parse(h.ctx.doGet(undefined).getContent()), { ok: false, error: "accion" });
+});
+
+test("instalarDisparadores deja un disparador de cada tipo", () => {
+  const g = crearEntorno();
+  g.ctx.instalarDisparadores();
+  g.ctx.instalarDisparadores();
+  assert.deepEqual(g.disparadores.map((t) => [t.fn, t.tipo]).sort(), [["alEditar", "edicion"], ["revisarPagosPendientes", "cada10"]]);
+  assert.ok(g.hoja("Encargos"));
+});

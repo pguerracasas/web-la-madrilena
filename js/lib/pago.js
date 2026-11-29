@@ -123,13 +123,17 @@ export function mensajeSinDatos(codigo, estado) {
 
 /**
  * Qué enseñar en pago-ok a partir de lo guardado y de la respuesta de `verificar`.
- * Solo se vacía la bandeja si está pagado y el código guardado es el mismo que el verificado.
+ * Lo pagado solo se da por bueno para lo guardado si el servidor devuelve un código válido y es el mismo:
+ * entonces se usa el mensaje guardado y se vacía la bandeja. Si no está pagado, basta lo guardado
+ * (su mensaje dice "pendiente", que nunca promete de más).
  */
 export function resolverPagoOk({ guardado = null, verificado = null } = {}) {
   const pagado = verificado?.ok === true && verificado.pagado === true;
   const codigoServidor = codigoValido(verificado?.codigo) ? verificado.codigo : "";
   const codigo = codigoServidor || guardado?.codigo || "";
-  const coincide = !!guardado && guardado.codigo === codigo;
+  const coincide = !!guardado && (pagado
+    ? codigoServidor !== "" && guardado.codigo === codigoServidor
+    : guardado.codigo === codigo);
   const estado = pagado ? "pagado" : "pendiente";
   let mensaje;
   if (coincide) mensaje = pagado ? guardado.mensaje : guardado.mensajePendiente;

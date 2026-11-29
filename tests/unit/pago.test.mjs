@@ -187,3 +187,14 @@ test("resolverPagoOk: sin confirmar → pendiente con el mensaje de pago pendien
   // Un código mal formado en la respuesta no se usa.
   assert.equal(resolverPagoOk({ guardado: null, verificado: { ok: true, pagado: true, codigo: "<b>" } }).codigo, "");
 });
+
+test("resolverPagoOk: pagado pero sin código válido del servidor → no se compara con lo guardado ni se vacía la bandeja", () => {
+  const guardado = crearPago(datos, { entero: false, senal: { importe: 9 }, ahora: 1 });
+  for (const codigo of [undefined, "", "R-12", "<b>"]) {
+    const r = resolverPagoOk({ guardado, verificado: { ok: true, pagado: true, codigo } });
+    assert.equal(r.estado, "pagado");
+    assert.equal(r.limpiarBandeja, false, String(codigo));
+    assert.equal(r.mensaje, mensajeSinDatos("R-1234", "pagado"), "sin comprobar, mensaje genérico (con el código guardado)");
+    assert.equal(r.importe, null);
+  }
+});

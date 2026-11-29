@@ -370,8 +370,11 @@ html:has(.hoja[open]) { overflow: hidden; }
 .senal__resto { margin: 0 0 .4rem; }
 .senal__pie { margin: 0; font-size: .9rem; color: var(--suave); }
 .senal__pie a {
-  display: inline-block;
-  padding-block: .55rem; /* zona táctil de 48 px */
+  display: flex; /* en su propia línea: los 48 px no separan las líneas del texto */
+  align-items: center;
+  width: fit-content;
+  min-height: 48px; /* zona táctil */
+  margin-bottom: -.35rem;
   color: var(--rojo-osc);
   font-weight: 600;
 }

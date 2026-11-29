@@ -243,6 +243,10 @@ function encargoDuplicado_(r, movil) {
   var f = r.existente;
   if (!f) return out;
   if (f.estado === "cancelado") return { ok: false, error: "cancelado" };
+  if (f.pago_estado === "pagado") { // ya pagado: la web manda el mensaje con la señal (o el total) pagada
+    out.pagado = true;
+    return out;
+  }
   if (f.pago_estado !== "pendiente") return out;
   var ses = f.stripe_session;
   if (enCreacion_(ses)) {

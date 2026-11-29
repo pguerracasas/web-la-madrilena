@@ -9,7 +9,8 @@ after(terminar);
 // Viernes 8 de enero de 2027, 10:50 en Madrid; fecha mínima, domingo 10.
 const VIERNES = "2027-01-08T09:50:00Z";
 const MINIMA = "2027-01-10";
-const CHECKOUT = "https://checkout.test/x";
+const CHECKOUT = "https://checkout.stripe.com/c/pay/cs_test_x";
+const STRIPE = /^https:\/\/checkout\.stripe\.com\//;
 
 const R = CONFIG.respaldo;
 const BICA = { id: "bica", nombre: "Bica", categoria: "Pastelería", unidad: "ud", precio: 10, personalizado: false, foto: "", descripcion: "Bizcocho." };
@@ -142,7 +143,7 @@ test("con pagoUrl, el envío navega a esa URL y sessionStorage[lm-pago] guarda e
     },
   });
   try {
-    const fuera = await vigilar(page, /^https:\/\/checkout\.test\//);
+    const fuera = await vigilar(page, STRIPE);
     await tresMilhojas(page);
     await rellenarHoja(page);
     const antes = await leerJSON(page, "localStorage", "lm-bandeja");
@@ -171,7 +172,7 @@ test("sin señal obligatoria se puede elegir «Pagar ahora con tarjeta»: se pag
     respuestas: { encargo: (d) => ({ ok: true, codigo: d.codigo, total: 27.55, senal: { obligatoria: false, importe: 8.27 }, pagoUrl: CHECKOUT }) },
   });
   try {
-    await vigilar(page, /^https:\/\/checkout\.test\//);
+    await vigilar(page, STRIPE);
     await mas(page, "milhojas").click();
     await mas(page, "milhojas").click();
     await mas(page, "canitas").click(); // 27,55 €
@@ -245,6 +246,63 @@ test("duplicado ya pagado: va a WhatsApp con la señal pagada", async () => {
     await enviarHoja(page);
     await esperarVisitas(wa, 1);
     assert.match(textoDe(wa[0]), /Señal pagada: 11,70 €/);
+    assert.doesNotMatch(textoDe(wa[0]), /pendiente/i);
+    assert.doesNotMatch(textoDe(wa[0]), /no registrado/);
+    assert.equal(await page.evaluate(() => localStorage.getItem("lm-bandeja")), null, "ya pagado: la bandeja se vacía");
+  } finally { await cerrar(); }
+});
+
+test("duplicado ya pagado sin señal obligatoria (se pagó el total): «Pagado con tarjeta», aunque ahora se elija pagar al recoger", async () => {
+  const { page, llamadas, cerrar } = await abrirEncargos({
+    respuestas: { encargo: (d) => ({ ok: true, duplicado: true, codigo: d.codigo, total: 27.55, senal: { obligatoria: false, importe: 8.27 }, pagado: true }) },
+  });
+  try {
+    const wa = await vigilar(page, /^https:\/\/wa\.me\//);
+    await mas(page, "milhojas").click();
+    await mas(page, "milhojas").click();
+    await mas(page, "canitas").click();
+    await rellenarHoja(page);
+    await enviarHoja(page);
+    await esperarVisitas(wa, 1);
+    assert.equal(llamadas.find((l) => l.accion === "encargo").pagarAhora, false);
+    assert.match(textoDe(wa[0]), /Pagado con tarjeta: 27,55 €/);
+    assert.doesNotMatch(textoDe(wa[0]), /Señal|pendiente/);
+    assert.equal(await page.evaluate(() => localStorage.getItem("lm-bandeja")), null);
+  } finally { await cerrar(); }
+});
+
+test("tras «Falta pagar la señal», cerrar y volver a abrir la hoja conserva la señal que pidió el servidor", async () => {
+  let n = 0;
+  const { page, llamadas, cerrar } = await abrirEncargos({
+    respuestas: {
+      cliente: { ok: false, error: "interno" },
+      encargo: (d) => (++n === 1
+        ? { ok: true, codigo: d.codigo, total: 10, senal: { obligatoria: true, motivos: ["pago_previo"], importe: 3 }, pagoUrl: CHECKOUT }
+        : { ok: true, duplicado: true, codigo: d.codigo, total: 10, senal: { obligatoria: true, importe: 3 }, pagoUrl: CHECKOUT }),
+    },
+  });
+  try {
+    const fuera = await vigilar(page, STRIPE);
+    await mas(page, "bica").click();
+    await rellenarHoja(page);
+    await enviarHoja(page);
+    const h = hoja(page);
+    await h.locator(".hoja__hecho").filter({ hasText: /Falta pagar la señal/ }).waitFor();
+    await h.getByRole("button", { name: "Cerrar" }).click();
+    await bandeja(page).click();
+    assert.equal(await h.locator(".senal").isVisible(), true, "la señal del servidor se olvidó");
+    assert.equal((await h.locator(".senal__texto").innerText()).trim(),
+      "Este encargo necesita una señal de 3,00 € (el 30 %) porque la última vez no se pudo recoger un encargo.");
+    assert.equal(await h.locator(".pago-eleccion").isVisible(), false);
+    assert.equal((await h.locator(".hoja__enviar").innerText()).trim(), "Pagar señal y reservar");
+    // Volver a pulsar: mismo código, y ahora sí va directo a pagar.
+    await enviarHoja(page);
+    await page.waitForURL(CHECKOUT);
+    const envios = llamadas.filter((l) => l.accion === "encargo");
+    assert.equal(envios.length, 2);
+    assert.equal(envios[1].codigo, envios[0].codigo);
+    assert.equal(envios[1].pagarAhora, false);
+    assert.deepEqual(fuera, [CHECKOUT]);
   } finally { await cerrar(); }
 });
 
@@ -277,7 +335,7 @@ test("si el servidor pide señal que la web no esperaba, se explica y solo se pa
     },
   });
   try {
-    const fuera = await vigilar(page, /^https:\/\/checkout\.test\//);
+    const fuera = await vigilar(page, STRIPE);
     await mas(page, "bica").click();
     await rellenarHoja(page);
     assert.equal((await hoja(page).locator(".hoja__enviar").innerText()).trim(), "Reservar por WhatsApp");
@@ -312,19 +370,43 @@ test("una pagoUrl que no es https se trata como un fallo del pago", async () => 
   } finally { await cerrar(); }
 });
 
+test("una pagoUrl de otro sitio (no checkout.stripe.com) se trata como un fallo del pago: ni se navega ni se enlaza", async () => {
+  const { page, cerrar } = await abrirEncargos({
+    respuestas: { encargo: (d) => ({ ok: true, codigo: d.codigo, total: 39, senal: { obligatoria: true, importe: 11.7 }, pagoUrl: "https://evil.example/pay" }) },
+  });
+  try {
+    const fuera = await vigilar(page, /^https:\/\/evil\.example\//);
+    const wa = await vigilar(page, /^https:\/\/wa\.me\//);
+    await tresMilhojas(page);
+    await rellenarHoja(page);
+    await enviarHoja(page);
+    const hecho = hoja(page).locator(".hoja__hecho");
+    await hecho.waitFor();
+    assert.match(await hecho.innerText(), /No hemos podido abrir el pago\. Tu encargo está guardado; te escribimos para la señal\./);
+    const boton = hecho.getByRole("link", { name: "Enviar por WhatsApp" });
+    assert.match(textoDe(await boton.getAttribute("href")), /Señal pendiente: 11,70 €/);
+    assert.equal(await page.locator('a[href*="evil.example"]').count(), 0);
+    await espera(400);
+    assert.equal(fuera.length, 0);
+    assert.equal(wa.length, 0);
+    assert.match(page.url(), /encargos\.html/);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("lm-pago")), null, "sin pago válido no se guarda lm-pago");
+  } finally { await cerrar(); }
+});
+
 // ---------- Vuelta de Stripe ----------
 
 test("de la hoja a pago-ok: «Señal pagada», WhatsApp con «Señal pagada: 9,00 €», regla de las 13:00 y bandeja vacía", async () => {
-  let base = "";
-  const { page, llamadas, cerrar, base: b } = await abrirEncargos({
+  const { page, llamadas, cerrar, base } = await abrirEncargos({
     reducedMotion: "reduce", // reloj fijo + transición entre páginas = aviso falso en la consola
     respuestas: {
-      encargo: (d) => ({ ok: true, codigo: d.codigo, total: 30, senal: { obligatoria: true, motivos: ["importe"], importe: 9 }, pagoUrl: `${base}pago-ok.html?session_id=cs_test` }),
+      encargo: (d) => ({ ok: true, codigo: d.codigo, total: 30, senal: { obligatoria: true, motivos: ["importe"], importe: 9 }, pagoUrl: "https://checkout.stripe.com/c/pay/cs_test" }),
       verificar: (d) => ({ ok: true, pagado: d.session_id === "cs_test", codigo: llamadas.find((l) => l.accion === "encargo")?.codigo }),
     },
   });
-  base = b;
   try {
+    // Stripe (simulado): al «pagar», devuelve a pago-ok con el session_id.
+    await page.route(STRIPE, (route) => route.fulfill({ status: 302, headers: { Location: `${base}pago-ok.html?session_id=cs_test` } }));
     await tresMilhojas(page);
     await rellenarHoja(page);
     await enviarHoja(page);
@@ -470,7 +552,48 @@ test("condiciones.html: borrador con la señal, devoluciones, las 13:00, el mín
   } finally { await cerrar(); }
 });
 
-// ---------- Tamaños de texto ----------
+// ---------- Tamaños de texto y zonas táctiles ----------
+
+/**
+ * Mide dentro de `raiz`: nada por debajo de 13 px, lo no decorativo de 14 px o más,
+ * y botones, enlaces y tarjetas de opción (`tactiles`) de 48 px o más.
+ */
+function medir(page, raiz, tactiles) {
+  return page.evaluate(([raiz, tactiles]) => {
+    const visible = (el) => {
+      const b = el.getBoundingClientRect();
+      return b.width > 1 && b.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    };
+    const nombre = (el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} «${el.textContent.trim().slice(0, 30)}»`;
+    const decorativo = (el) => el.closest(".sello, .mono, [aria-hidden='true']");
+    const pequenos = [];
+    const flojos = [];
+    let total = 0;
+    for (const el of document.querySelectorAll(`${raiz} *`)) {
+      const tieneTexto = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!tieneTexto || !visible(el)) continue;
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      if (px < 13) pequenos.push(`${nombre(el)}: ${px}px`);
+      if (!decorativo(el)) { total++; if (px < 14) flojos.push(`${nombre(el)}: ${px}px`); }
+    }
+    const chicos = [];
+    let tocables = 0;
+    for (const el of document.querySelectorAll(tactiles)) {
+      if (!visible(el)) continue;
+      tocables++;
+      const b = el.getBoundingClientRect();
+      if (b.height < 48 || b.width < 48) chicos.push(`${nombre(el)}: ${b.width.toFixed(1)}x${b.height.toFixed(1)}`);
+    }
+    return { pequenos, flojos, chicos, total, tocables };
+  }, [raiz, tactiles]);
+}
+
+function comprobarMedidas(r) {
+  assert.ok(r.total > 3, `faltan textos que comprobar (${r.total})`);
+  assert.deepEqual(r.pequenos, [], `texto de menos de 13 px:\n${r.pequenos.join("\n")}`);
+  assert.deepEqual(r.flojos, [], `texto informativo de menos de 14 px:\n${r.flojos.join("\n")}`);
+  assert.deepEqual(r.chicos, [], `zonas táctiles de menos de 48 px:\n${r.chicos.join("\n")}`);
+}
 
 const PAGINAS = {
   "pago-ok": { url: "pago-ok.html?session_id=cs_test", respuestas: { verificar: { ok: true, pagado: true, codigo: "R-4821" } }, listo: ".pago[data-estado='pagado']" },
@@ -479,41 +602,39 @@ const PAGINAS = {
 };
 for (const [nombre, p] of Object.entries(PAGINAS)) {
   for (const ancho of [320, 390, 1440]) {
-    test(`${nombre} a ${ancho}px: nada por debajo de 13 px, lo informativo de 14 px y botones de 48 px`, async () => {
+    test(`${nombre} a ${ancho}px: nada por debajo de 13 px, lo informativo de 14 px y botones y enlaces de 48 px`, async () => {
       const { page, cerrar } = await abrir(p.url, { ancho, reducedMotion: "reduce", respuestas: p.respuestas ?? {} });
       try {
         await page.locator(p.listo).waitFor();
-        const r = await page.evaluate(() => {
-          const visible = (el) => {
-            const b = el.getBoundingClientRect();
-            return b.width > 1 && b.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-          };
-          const nombre = (el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} «${el.textContent.trim().slice(0, 30)}»`;
-          const decorativo = (el) => el.closest(".sello, .mono, [aria-hidden='true']");
-          const pequenos = [];
-          const flojos = [];
-          let total = 0;
-          for (const el of document.querySelectorAll("main *")) {
-            const tieneTexto = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-            if (!tieneTexto || !visible(el)) continue;
-            const px = parseFloat(getComputedStyle(el).fontSize);
-            if (px < 13) pequenos.push(`${nombre(el)}: ${px}px`);
-            if (!decorativo(el)) { total++; if (px < 14) flojos.push(`${nombre(el)}: ${px}px`); }
-          }
-          const chicos = [];
-          for (const el of document.querySelectorAll("main .btn, main button")) {
-            if (!visible(el)) continue;
-            const b = el.getBoundingClientRect();
-            if (b.height < 48 || b.width < 48) chicos.push(`${nombre(el)}: ${Math.round(b.width)}x${Math.round(b.height)}`);
-          }
-          return { pequenos, flojos, chicos, total };
-        });
-        assert.ok(r.total > 3, `faltan textos que comprobar (${r.total})`);
-        assert.deepEqual(r.pequenos, [], `texto de menos de 13 px:\n${r.pequenos.join("\n")}`);
-        assert.deepEqual(r.flojos, [], `texto informativo de menos de 14 px:\n${r.flojos.join("\n")}`);
-        assert.deepEqual(r.chicos, [], `botones de menos de 48 px:\n${r.chicos.join("\n")}`);
+        comprobarMedidas(await medir(page, "main", "main .btn, main button, main a"));
         assert.equal(await sinScrollHorizontal(page), true);
         assert.deepEqual(sinErrores(page), []);
+      } finally { await cerrar(); }
+    });
+  }
+}
+
+// La hoja abierta, con el bloque de la señal (39 €) y con la elección de pago (10 €).
+const HOJA = {
+  "con la señal": { llenar: tresMilhojas, visible: ".senal" },
+  "con la elección de pago": { llenar: (page) => mas(page, "bica").click(), visible: ".pago-eleccion" },
+};
+for (const [estadoHoja, h] of Object.entries(HOJA)) {
+  for (const ancho of [320, 390, 1440]) {
+    test(`la hoja ${estadoHoja} a ${ancho}px: textos de 13/14 px y botones, enlaces y opciones de 48 px`, async () => {
+      const { page, cerrar } = await abrirEncargos({ ancho, reducedMotion: "reduce" });
+      try {
+        await h.llenar(page);
+        await bandeja(page).click();
+        await hoja(page).locator(h.visible).waitFor();
+        const r = await medir(page, "#hoja-bandeja", "#hoja-bandeja button, #hoja-bandeja a, #hoja-bandeja .opcion");
+        comprobarMedidas(r);
+        assert.ok(r.tocables >= 6, `faltan zonas táctiles que comprobar (${r.tocables})`);
+        if (estadoHoja === "con la señal") {
+          const enlace = await hoja(page).locator(".senal a").boundingBox();
+          assert.ok(enlace.height >= 48, `«Condiciones de venta» mide ${enlace.height} px`);
+        }
+        assert.equal(await sinScrollHorizontal(page), true);
       } finally { await cerrar(); }
     });
   }

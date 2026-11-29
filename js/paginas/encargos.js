@@ -37,6 +37,7 @@ const estado = {
   traspaso: false,      // ya se ha mandado a WhatsApp; se libera al volver o al reabrir la hoja
   pagoPrevio: new Map(), // móvil (9 cifras) → true/false, según la API (`cliente`)
   consultando: new Map(), // móvil → promesa de la consulta en curso
+  senalServidor: null,    // {codigo, movil, total, senal}: la señal que impuso el servidor a esta bandeja
 };
 
 // ---------- Datos ----------
@@ -388,7 +389,24 @@ function pintarLineas() {
 const pagoPrevioDe = (movil) => estado.pagoPrevio.get(normalizarMovil(movil)) === true;
 
 function senalLocal(fecha = $("#f-fecha").value, movil = $("#f-movil").value, lineas = estado.bandeja.lineas) {
-  return evaluarSenal({ lineas, fecha, movil }, estado.datos.catalogo, estado.datos.ajustes, pagoPrevioDe(movil));
+  const local = evaluarSenal({ lineas, fecha, movil }, estado.datos.catalogo, estado.datos.ajustes, pagoPrevioDe(movil));
+  // Si el servidor ya pidió señal para esta bandeja (mismo código) y este móvil, manda lo que dijo.
+  const sv = estado.senalServidor;
+  if (!sv || sv.codigo !== estado.bandeja.codigo || sv.movil !== normalizarMovil(movil)) return local;
+  const mismoTotal = Math.abs(calcularTotal(lineas, estado.datos.catalogo) - sv.total) < 0.005;
+  const importe = Number(sv.senal.importe);
+  return {
+    obligatoria: true,
+    motivos: [...new Set([...local.motivos, ...(Array.isArray(sv.senal.motivos) ? sv.senal.motivos : [])])],
+    importe: mismoTotal && Number.isFinite(importe) && importe > 0 ? importe : local.importe,
+  };
+}
+
+/** Recuerda la señal obligatoria que ha pedido el servidor, para que no se olvide al cerrar y abrir la hoja. */
+function recordarSenalServidor(pedido, datos, senal) {
+  if (senal?.obligatoria !== true) return;
+  estado.senalServidor = { codigo: datos.codigo, movil: pedido.movil, total: datos.total, senal };
+  if (Array.isArray(senal.motivos) && senal.motivos.includes("pago_previo")) estado.pagoPrevio.set(pedido.movil, true);
 }
 
 const modoActual = () => modoPago(senalLocal(), $('input[name="pago"]:checked')?.value);
@@ -729,12 +747,12 @@ function irAWhatsApp(mensaje, registrado, codigo, nota = "") {
   location.href = url;
 }
 
-/** La página de Stripe (https) o, en pruebas, una de este mismo sitio. Nada de javascript: ni similares. */
+/** Solo la página de pago de Stripe Checkout. Cualquier otra URL se trata como un fallo del pago. */
 function esUrlPago(u) {
   if (typeof u !== "string") return false;
   try {
     const url = new URL(u);
-    return url.protocol === "https:" || url.origin === location.origin;
+    return url.protocol === "https:" && url.hostname === "checkout.stripe.com";
   } catch {
     return false;
   }
@@ -752,15 +770,19 @@ function trasPago(resp, pedido, modo, datos, senal) {
   const entero = pedido.pagarAhora === true;
   const pago = crearPago(datos, { entero, senal });
 
-  if (resp.pagado === true) { // duplicado de un encargo ya pagado
+  if (resp.pagado === true) {
+    // Duplicado de un encargo ya pagado. Lo pagado lo dice la fila: la señal si era obligatoria; si no, el total
+    // (sin señal solo se cobra cuando se pidió pagar ahora), aunque esta vez se haya elegido otra cosa.
+    const pagadoYa = crearPago(datos, { entero: senal?.obligatoria !== true, senal });
     vaciarBandeja();
     pintarBandeja();
-    irAWhatsApp(pago.mensaje, true, datos.codigo);
+    irAWhatsApp(pagadoYa.mensaje, true, datos.codigo);
     return true;
   }
 
   if (esUrlPago(resp.pagoUrl)) {
     guardarPago(almacenSesion(), pago);
+    recordarSenalServidor(pedido, datos, senal);
     // La bandeja se queda hasta que pago-ok confirme el pago; si cambia algo, el próximo envío estrena código.
     estado.bandeja.enviado = huella(pedido);
     guardarBandeja();

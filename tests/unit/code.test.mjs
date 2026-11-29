@@ -274,6 +274,21 @@ test("encargo duplicado: no crea otra fila; si falta pagar, reutiliza la sesión
   assert.equal(g.post(encargo({ movil: "699999999" })).error, "codigo_en_uso");
 });
 
+test("duplicado de un encargo cuya fila ya está pagada: responde pagado sin pagoUrl ni consultar Stripe", () => {
+  const g = montar();
+  const s = g.post(encargo({ codigo: "R-5555", lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.ok(s.pagoUrl);
+  const h = g.hoja("Encargos");
+  h.poner(2, h.columna("pago_estado"), "pagado"); // p. ej. tras verificar o la tarea programada
+  const n = g.peticiones.length;
+  const d = g.post(encargo({ codigo: "R-5555", lineas: [{ id: "tarta", cantidad: 1 }] }));
+  assert.deepEqual(d, { ok: true, duplicado: true, codigo: "R-5555", total: 22, senal: { obligatoria: true, importe: 6.6 }, pagado: true });
+  assert.equal(g.peticiones.length, n, "no hace falta preguntar a Stripe");
+  // Un duplicado sin pago (no_requerido) sigue igual: sin pagado.
+  g.post(encargo());
+  assert.equal("pagado" in g.post(encargo()), false);
+});
+
 test("encargo: pieza agotada y validación", () => {
   const g = montar();
   assert.equal(g.post(encargo({ lineas: [{ id: "milhojas", cantidad: 19 }] })).ok, true);

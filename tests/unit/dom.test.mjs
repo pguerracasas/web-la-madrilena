@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { esc, eur, imagen } from "../../js/lib/dom.js";
+import { esc, eur, imagen, rutaFoto } from "../../js/lib/dom.js";
 import { eur as eurPedido } from "../../js/lib/pedido.js";
 
 test("esc escapa los caracteres peligrosos de HTML", () => {
@@ -57,4 +57,22 @@ test("imagen escapa todo lo que recibe", () => {
   assert.doesNotMatch(html, /<script>|<b>|"x"|1"\/1/);
   const hueco = imagen({ src: "", alt: "<i>hola</i>" });
   assert.doesNotMatch(hueco, /<i>/);
+});
+
+test("rutaFoto: la columna foto de la hoja se lee igual en todas las páginas", () => {
+  // Vacío: hueco diseñado.
+  for (const v of ["", "   ", null, undefined]) assert.equal(rutaFoto(v), "");
+  // Enlace público: tal cual.
+  assert.equal(rutaFoto(" https://ejemplo.test/a/tarta.jpg "), "https://ejemplo.test/a/tarta.jpg");
+  assert.equal(rutaFoto("HTTP://ejemplo.test/b.png"), "HTTP://ejemplo.test/b.png");
+  // Archivo del repositorio: siempre images/productos/<nombre>, se escriba como se escriba.
+  assert.equal(rutaFoto("milhojas"), "productos/milhojas");
+  assert.equal(rutaFoto("productos/milhojas"), "productos/milhojas");
+  assert.equal(rutaFoto("milhojas.jpg"), "productos/milhojas");
+  assert.equal(rutaFoto("Milhojas.JPG"), "productos/Milhojas");
+  assert.equal(rutaFoto("images/productos/bica.webp"), "productos/bica");
+  assert.equal(rutaFoto("productos\\bica.png"), "productos/bica");
+  assert.equal(rutaFoto(" tarta-santiago.jpeg "), "productos/tarta-santiago");
+  // Y imagen() la convierte en el <picture> de images/productos/.
+  assert.match(imagen({ src: rutaFoto("milhojas"), alt: "Milhojas" }), /<img src="images\/productos\/milhojas\.jpg"/);
 });

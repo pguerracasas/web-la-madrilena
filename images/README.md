@@ -46,7 +46,7 @@ Estas tres van **en horizontal, con proporción 4:3** (por ejemplo, 1600 × 1200
 | `reunion.jpg` | La bandeja del formato Reunión: la bollería del desayuno más empanada en porciones y bocaditos salados. |
 | `celebracion.jpg` | La bandeja del formato Celebración: pasteles variados, milhojas y una tarta con mensaje (por ejemplo, «¡Enhorabuena!»). |
 
-Después de subirlas (paso 1 de abajo), hay que decirle a la web que ya existen: en `js/config.js`, dentro de `desayunos`, cambia `foto: ""` por `foto: "productos/desayuno"` (y lo mismo con `reunion` y `celebracion`). Mientras tanto, la página enseña el hueco con el nombre del formato.
+Después de subirlas (paso 1 de abajo), hay que decirle a la web que ya existen: en `js/config.js`, dentro de `desayunos`, cambia `foto: ""` por `foto: "desayuno"` (y lo mismo con `reunion` y `celebracion`; `"productos/desayuno"` también vale). Mientras tanto, la página enseña el hueco con el nombre del formato.
 
 **Consejos para que queden bien:** luz natural de día (cerca de una ventana, sin flash), fondo sencillo (mármol, madera o el papel de la casa), el producto ocupando casi toda la foto y, si se puede, con la cinta o la etiqueta de La Madrileña.
 
@@ -64,7 +64,8 @@ Hay dos maneras:
    ```
 
    El script crea `bica-480.webp`, `bica-960.webp` y `bica-1600.webp` al lado de la foto, y deja el JPG con un ancho máximo de 1600 píxeles. Necesita Python 3 y Pillow (`python3 -m pip install Pillow`).
-3. Sube los archivos nuevos al repositorio. En unos minutos se ven en la web.
+3. Sube los archivos nuevos al repositorio.
+4. Si es una foto del catálogo: en la hoja de Google, pestaña **Catalogo**, escribe en la columna `foto` del producto solo el nombre del archivo, sin la extensión (por ejemplo, `bica`). En unos minutos se ve en la web.
 
 **2. Poner un enlace en la hoja de Google.** En la pestaña **Catálogo**, en la columna `foto`, pega el enlace público de la imagen (tiene que empezar por `https://`). Es más rápido, pero la foto no se adapta al móvil, así que conviene que no pese mucho.
 

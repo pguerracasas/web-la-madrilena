@@ -2,7 +2,7 @@
 // La compradora es la administración de una oficina: quiere ver el precio por persona, saber que llega
 // antes de las 9:00 y que todo va en una factura al mes. No se guarda ningún dato en el navegador.
 import { CONFIG } from "../config.js";
-import { esc, eur, htmlImportes, montarMarco, activarApariciones, estampar, imagen } from "../lib/dom.js";
+import { esc, eur, htmlImportes, montarMarco, activarApariciones, estampar, imagen, rutaFoto } from "../lib/dom.js";
 import { cargarDatos, enviar } from "../lib/datos.js";
 import { fechaMinima, fechaLarga, horasAntelacion, round2 } from "../lib/pedido.js";
 
@@ -68,7 +68,7 @@ const urlWhatsApp = (mensaje) => `https://wa.me/${CONFIG.whatsapp}?text=${encode
 function pintarFormatos() {
   $(".formatos__lista").innerHTML = D.formatos.map((f, i) => `
     <label class="formato">
-      <span class="formato__foto" aria-hidden="true">${imagen({ src: f.foto ?? "", alt: f.nombre, ratio: "4/3", sizes: "(max-width: 760px) 30vw, 20vw" })}</span>
+      <span class="formato__foto" aria-hidden="true">${imagen({ src: rutaFoto(f.foto), alt: f.nombre, ratio: "4/3", sizes: "(max-width: 760px) 30vw, 20vw" })}</span>
       <span class="formato__cuerpo">
         <span class="formato__cabeza">
           <input type="radio" name="formato" value="${esc(f.id)}"${i === 0 ? " checked" : ""}>

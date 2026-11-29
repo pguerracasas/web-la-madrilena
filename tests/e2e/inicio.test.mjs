@@ -268,3 +268,15 @@ test("los sellos vacíos del pasaporte tienen contraste de 5:1 o más", async ()
     assert.ok(ratio >= 5, `contraste ${ratio.toFixed(2)}:1`);
   } finally { await cerrar(); }
 });
+
+test("una foto de la hoja con solo el nombre del archivo sale de images/productos/", async () => {
+  const catalogo = R.catalogo.map((p) => (p.id === "milhojas" ? { ...p, foto: "milhojas" } : p.id === "croissant" ? { ...p, foto: "productos/croissant.jpg" } : p));
+  const { page, cerrar } = await abrir("index.html", { hora: VIERNES, respuestas: { datos: datosApi({ catalogo }) } });
+  try {
+    await datosCargados(page);
+    const fotos = await page.locator(".vitrina__lista img").evaluateAll((els) => els.map((e) => e.getAttribute("src")));
+    assert.deepEqual(fotos, ["images/productos/milhojas.jpg", "images/productos/croissant.jpg"]);
+    const webp = await page.locator(".vitrina__lista source").first().getAttribute("srcset");
+    assert.match(webp, /^images\/productos\/milhojas-480\.webp 480w/);
+  } finally { await cerrar(); }
+});

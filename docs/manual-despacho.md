@@ -57,6 +57,8 @@ Si a las 13:00 del día de recogida el cliente no ha venido ni ha avisado:
 
 **Qué pasa después:** la próxima vez que esa persona encargue en la web, se le pedirá **pagar la señal** antes, aunque sea un pedido pequeño. Si el encargo no se recoge, la señal **no** se devuelve.
 
+Si el cliente había pagado **el encargo entero** (no solo la señal) y no lo recoge, qué se hace con ese dinero está **pendiente de confirmar con la gerencia**. Mientras tanto, no devuelvas nada y pregunta a la gerencia.
+
 **Para quitarle la marca** (por ejemplo, si ha venido a explicarlo o fue un error nuestro):
 
 1. Abre la pestaña **PagoPrevio**.
@@ -65,16 +67,26 @@ Si a las 13:00 del día de recogida el cliente no ha venido ni ha avisado:
 
 ## 5. Devolver una señal en Stripe
 
-Si el cliente **cancela con 48 horas o más** de antelación, se le devuelve la señal. Si cancela más tarde o no viene a recoger, no se devuelve.
+Las reglas:
 
-1. En la hoja, pestaña **Encargos**, apunta el **código** del encargo (por ejemplo, **R-4821**) y comprueba que **pago_estado** dice **pagado**.
-2. Entra en el **panel de Stripe** (dashboard.stripe.com) con la cuenta de la empresa.
-3. En el menú de la izquierda, entra en **Pagos**.
-4. Busca el pago: escribe el código **R-…** en el buscador de arriba, o busca por el importe y el día.
-5. Abre el pago y comprueba que es el del código correcto.
-6. Pulsa **Reembolsar**, deja el importe completo y confirma.
-7. Vuelve a la hoja y, en la columna **estado** de ese encargo, escribe **cancelado**. Así sus unidades de la pieza de la semana vuelven a quedar libres.
-8. Avisa al cliente por WhatsApp de que se le ha devuelto. El dinero tarda unos días en verse en su tarjeta.
+- Si el cliente **cancela con 48 horas o más** de antelación sobre el día de recogida: **se le devuelve la señal** (o lo que haya pagado).
+- Si el encargo **no se recoge**: la señal **no** se devuelve.
+- Si cancela **con menos de 48 horas**: está **pendiente de confirmar con la gerencia**. No devuelvas nada y pregunta a la gerencia.
+
+Para devolverla:
+
+1. En la hoja, pestaña **Encargos**, busca la fila por su **código** (por ejemplo, **R-4821**) y comprueba que **pago_estado** dice **pagado**.
+2. Apunta de esa fila el **día en que se hizo** (columna **recibido**) y el **importe pagado** (columna **senal_importe**; si pagó todo, la columna **total**).
+3. Entra en el **panel de Stripe** (dashboard.stripe.com) con la cuenta de la empresa.
+4. En el menú de la izquierda, entra en **Pagos**.
+5. Busca en la lista el pago de **ese día** y **ese importe**, y ábrelo.
+6. Antes de devolver nada, comprueba en los detalles del pago que sale **el mismo código**: aparece en el concepto (por ejemplo, *Señal encargo R-4821*) y en los metadatos, como **codigo**. Si no coincide, no sigas y busca otro pago.
+7. Pulsa **Reembolsar**, deja el importe completo y confirma.
+8. Vuelve a la hoja y, en la fila de ese encargo:
+   - en la columna **estado**, escribe **cancelado**. Así sus unidades de la pieza de la semana vuelven a quedar libres;
+   - en la columna **notas**, escribe **señal devuelta** y la fecha de hoy (por ejemplo, **señal devuelta 12/12/2026**);
+   - **no** toques la columna **pago_estado**: se queda como está.
+9. Avisa al cliente por WhatsApp de que se le ha devuelto. El dinero tarda unos días en verse en su tarjeta.
 
 ## 6. Ver las altas del Club 1874 y dar la cañita
 
@@ -127,18 +139,19 @@ Si queréis recibir un correo cada vez que entra un encargo nuevo:
 Mientras un producto no tiene foto, la web enseña un recuadro con su nombre. Hay dos formas de poner foto:
 
 - **Con un enlace (lo más rápido):** en la pestaña **Catalogo**, en la columna **foto** del producto, pega el enlace público de la foto (tiene que empezar por **https://**).
-- **Con la foto en la web (mejor calidad):** pide a quien lleva la web que suba la foto a la carpeta de fotos de productos (las instrucciones están en *images/README.md*). Después, en la columna **foto** de *Catalogo*, escribe **productos/** seguido del nombre de la foto, sin la extensión. Por ejemplo, **productos/milhojas**.
+- **Con la foto en la web (mejor calidad):** pide a quien lleva la web que suba la foto a la carpeta de fotos de productos (las instrucciones están en *images/README.md*). Después, en la columna **foto** de *Catalogo*, escribe solo el **nombre del archivo**, sin la extensión. Por ejemplo, para la foto *milhojas.jpg*, escribe **milhojas**.
 
 Consejos: luz de día, sin flash, fondo sencillo y el producto ocupando casi toda la foto.
 
 ## 12. Qué hacer si…
 
-**…hay un encargo repetido, o una fila "pendiente" sin pagar después de que el cliente cambiara el pedido o la forma de pago.**
-A veces el cliente empieza a pagar, se arrepiente, cambia el pedido y lo vuelve a mandar. Entonces quedan dos filas: la vieja (con **pago_estado** **pendiente**) y la buena.
+**…aparecen dos encargos de la misma persona para el mismo día, y uno se queda en "pendiente".**
+Pasa cuando el cliente manda el encargo y luego, antes de que se lo confirmemos, **cambia algo**: añade o quita productos, o cambia la forma de pago (por ejemplo, pasa de «Pagar al recoger» a «Pagar ahora con tarjeta»). También pasa si llega a la página de pago y vuelve atrás para cambiar el pedido. En esos casos la web le da **un código nuevo** y crea **otra fila**. La fila vieja se queda con **pago_estado** **pendiente** y ya no se va a pagar.
 
-1. Habla con el cliente y comprueba cuál es el pedido bueno (normalmente, el último).
-2. En la fila **vieja**, escribe **cancelado** en la columna **estado**.
-3. No borres filas: con **cancelado** basta, y así sus unidades de la pieza de la semana quedan libres.
+1. Busca en **Encargos** las dos filas: mismo nombre y móvil, mismo día de recogida, códigos distintos.
+2. Si existe la fila nueva, la buena es la **nueva** (la de más abajo). Si tienes dudas, pregúntale al cliente.
+3. En la fila **vieja**, escribe **cancelado** en la columna **estado**.
+4. No borres filas: con **cancelado** basta, y así sus unidades de la pieza de la semana quedan libres.
 
 **…la señal sale muy pequeña.**
 Stripe no cobra menos de **0,50 €**. Si la señal sale por debajo, se cobran 0,50 €. Es normal.
@@ -147,7 +160,7 @@ Stripe no cobra menos de **0,50 €**. Si la señal sale por debajo, se cobran 0
 La web no se rompe: enseña los productos y precios **de respaldo** que tiene guardados, y el WhatsApp del encargo se abre igual con su código. Si la señal era obligatoria, el cliente verá que el pago queda pendiente. Comprueba los encargos que lleguen por WhatsApp y avisa a quien lleva la web para que lo revise.
 
 **…un pago no pasa a "pagado".**
-La hoja revisa los pagos sola cada 10 minutos. Si al cabo de media hora sigue en **pendiente** y el cliente dice que ha pagado, búscalo en Stripe (**Pagos**, por el código **R-…**). Si está pagado allí, avisa a quien lleva la web.
+La hoja revisa los pagos sola cada 10 minutos. Si al cabo de media hora sigue en **pendiente** y el cliente dice que ha pagado, búscalo en Stripe: en **Pagos**, por el día y el importe de la fila, y comprueba el código en los detalles del pago (como en el punto 5). Si está pagado allí, avisa a quien lleva la web.
 
 **…algo no sale como dice este manual.**
 No borres nada. Haz una foto de la pantalla y avisa a quien lleva la web.

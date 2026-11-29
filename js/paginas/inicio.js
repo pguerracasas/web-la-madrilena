@@ -2,7 +2,7 @@
 // Se pinta al momento con los datos de respaldo de config.js y se repinta lo vivo
 // (estado, horno, carta, sellos) cuando llegan los datos de la hoja.
 import { CONFIG } from "../config.js";
-import { esc, eur, montarMarco, activarApariciones, imagen } from "../lib/dom.js";
+import { esc, eur, montarMarco, activarApariciones, imagen, rutaFoto } from "../lib/dom.js";
 import { cargarDatos } from "../lib/datos.js";
 import { estadoTienda, proximaHornada, resumenTiendas } from "../lib/horario.js";
 import { htmlSellos } from "../lib/pasaporte.js";
@@ -103,7 +103,7 @@ function pintarCarta(d, ahora) {
   $(".vitrina__lista").innerHTML = productos.map((p) => `
         <li class="vitrina__pieza">
           <a href="encargos.html#carta">
-            ${imagen({ src: p.foto, alt: p.nombre, ratio: "4/5", sizes: "(max-width: 760px) 75vw, 18rem" })}
+            ${imagen({ src: rutaFoto(p.foto), alt: p.nombre, ratio: "4/5", sizes: "(max-width: 760px) 75vw, 18rem" })}
             ${pieza && p.id === pieza.id ? '<span class="vitrina__etiqueta">Pieza de la semana</span>' : ""}
             <span class="vitrina__info">
               <span class="vitrina__nombre">${esc(p.nombre)}</span>

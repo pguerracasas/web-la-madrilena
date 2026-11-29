@@ -3,7 +3,7 @@
 // registra el encargo en la hoja de cálculo y abre WhatsApp con el mensaje ya escrito.
 // Si hay señal (o se elige pagar ahora), pasa antes por Stripe; los textos y lm-pago salen de lib/pago.js.
 import { CONFIG } from "../config.js";
-import { esc, eur, htmlImportes, montarMarco, activarApariciones, estampar, imagen } from "../lib/dom.js";
+import { esc, eur, htmlImportes, montarMarco, activarApariciones, estampar, imagen, rutaFoto } from "../lib/dom.js";
 import { cargarDatos, enviar, consultar } from "../lib/datos.js";
 import {
   calcularTotal, evaluarSenal, fechaMinima, ventanaCarta, codigoPedido, mensajeWhatsApp, normalizarMovil,
@@ -73,13 +73,8 @@ function tope(id) {
 const precioTexto = (p) => `${eur(Number(p.precio))} / ${esKilo(p) ? "kg" : "ud"}`;
 const cantidadTexto = (p, c) => (esKilo(p) ? `${String(c).replace(".", ",")} kg` : `${c} ud`);
 
-/** "productos/milhojas" para un archivo del repositorio; la URL tal cual si es https. */
-function fotoDe(p) {
-  const f = String(p?.foto ?? "").trim();
-  if (!f) return "";
-  if (/^https?:\/\//i.test(f)) return f;
-  return `productos/${f.replace(/^.*\//, "").replace(/\.(jpe?g|png|webp)$/i, "")}`;
-}
+/** "productos/milhojas" para un archivo del repositorio; la URL tal cual si es http(s). */
+const fotoDe = (p) => rutaFoto(p?.foto);
 
 // ---------- Bandeja guardada ----------
 

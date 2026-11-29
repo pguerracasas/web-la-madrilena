@@ -63,6 +63,8 @@ Entre otras cosas comprueban: la hora de Madrid en cualquier zona horaria, las r
 6. Con el dominio ya conocido:
    - pon la dirección en la propiedad `SITE_URL` de Apps Script (ver abajo);
    - cambia `og:image` de todas las páginas y `image`/`logo` del JSON-LD de `index.html` por direcciones completas (`https://DOMINIO/images/…`);
+   - añade al JSON-LD de `index.html` la `url` de la web (`https://DOMINIO/`) y el `telephone` de cada tienda;
+   - para el `logo` del JSON-LD usa un **PNG o JPG** (Google no usa SVG), por ejemplo `https://DOMINIO/images/logo-rojo.png`, o el logo definitivo cuando llegue;
    - genera los QR del mostrador: `https://DOMINIO/club.html?tienda=churruca` y `?tienda=rosalia`.
 
 ## Poner en marcha la hoja, la API y Stripe
@@ -98,4 +100,5 @@ Nada de esto bloquea la web, pero hay que completarlo antes de lanzarla:
 - [ ] **Cuenta de Stripe** a nombre de la empresa (la abre Samuel) y **condiciones de venta revisadas**; después, pasar a la clave real.
 - [ ] Cifras de la **señal**: porcentaje, importe mínimo y lista de **fechas fuertes** (hay valores por defecto en *Ajustes*).
 - [ ] **Fotos** de producto, de las especialidades y de los formatos de Desayunos (lista en [images/README.md](images/README.md)).
-- [ ] **Dominio** y, con él, `SITE_URL`, `og:image` absoluta y los QR.
+- [ ] **Dominio** y, con él: `SITE_URL` en Apps Script; `og:image` absoluta en todas las páginas; en el JSON-LD de `index.html`, `image` y `logo` absolutos, `url` de la web y `telephone` de cada tienda; el `logo` del JSON-LD en **PNG o JPG** (Google no usa SVG); y los QR del mostrador.
+- [ ] **Teléfono** de cada tienda (para el JSON-LD y la ficha de Google).

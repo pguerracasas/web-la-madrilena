@@ -158,6 +158,18 @@ test("privacidad cita a Stripe, el móvil de los encargos y las notas de empresa
   assert.match(t, /notas/i);
 });
 
+test("condiciones y el manual del despacho dicen lo mismo sobre devoluciones", () => {
+  const condiciones = html("condiciones");
+  const manual = readFileSync(join(RAIZ, "docs/manual-despacho.md"), "utf8");
+  for (const [nombre, texto] of [["condiciones.html", condiciones], ["manual", manual]]) {
+    assert.match(texto, /48 horas o más[^.]*(devolv|devuelv)[^.]*señal/i, `${nombre}: con 48 h o más se devuelve la señal`);
+    assert.match(texto, /no se recoge[^.]*señal[^.]*no[^.]*devuelve/i, `${nombre}: si no se recoge, la señal no se devuelve`);
+    assert.match(texto, /menos de 48 horas[^.]*pendiente[^.]*de confirmar con la gerencia/i, `${nombre}: menos de 48 h, pendiente`);
+    assert.match(texto, /entero[^.]*no lo recoge[^.]*pendiente[^.]*de confirmar con la gerencia/i, `${nombre}: pagado entero y no recogido, pendiente`);
+  }
+  assert.doesNotMatch(condiciones, /PENDIENTE<\/b> de decidir/);
+});
+
 // ---------- En el navegador ----------
 
 for (const p of PAGINAS) {

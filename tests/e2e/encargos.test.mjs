@@ -724,3 +724,13 @@ test("en temporada se pide 72 h de antelación y la página lo dice", async () =
     assert.match(await normal.page.locator(".como__regla").innerText(), /48 horas/);
   } finally { await normal.cerrar(); }
 });
+
+test("una foto de la hoja con solo el nombre del archivo sale de images/productos/ (ficha y bandeja)", async () => {
+  const catalogo = R.catalogo.map((p) => (p.id === "canitas" ? { ...p, foto: "canitas" } : p));
+  const { page, cerrar } = await abrirEncargos({ respuestas: { datos: datosApi({ catalogo }) } });
+  try {
+    assert.equal(await ficha(page, "canitas").locator("img").getAttribute("src"), "images/productos/canitas.jpg");
+    await mas(page, "canitas").click();
+    assert.equal(await bandeja(page).locator(".mini img").getAttribute("src"), "images/productos/canitas-480.webp");
+  } finally { await cerrar(); }
+});

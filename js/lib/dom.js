@@ -190,6 +190,21 @@ export function estampar(el) {
 const SIZES = "(max-width: 760px) 100vw, 50vw";
 
 /**
+ * Lo que se escribe en la columna `foto` (hoja o config.js) → el `src` que entiende imagen().
+ * - vacío → "" (hueco diseñado);
+ * - enlace http(s) → tal cual;
+ * - cualquier otra cosa es un archivo de images/productos/: "milhojas", "milhojas.jpg"
+ *   o "productos/milhojas" dan "productos/milhojas".
+ */
+export function rutaFoto(foto) {
+  const f = String(foto ?? "").trim();
+  if (!f) return "";
+  if (/^https?:\/\//i.test(f)) return f;
+  const nombre = f.replace(/^.*[\\/]/, "").replace(/\.(jpe?g|png|webp)$/i, "");
+  return nombre ? `productos/${nombre}` : "";
+}
+
+/**
  * Foto adaptable.
  * - src = nombre base ("obrador", "productos/milhojas") → <picture> con WebP 480/960/1600 y JPG de respaldo.
  * - src = URL que empieza por http → <img> directo.

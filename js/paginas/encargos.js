@@ -6,6 +6,7 @@ import { esc, eur, montarMarco, activarApariciones, estampar, imagen } from "../
 import { cargarDatos, enviar } from "../lib/datos.js";
 import {
   calcularTotal, evaluarSenal, fechaMinima, ventanaCarta, codigoPedido, mensajeWhatsApp, normalizarMovil,
+  fechaLarga, horasAntelacion,
 } from "../lib/pedido.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -13,9 +14,6 @@ const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
 const CLAVE = "lm-bandeja";
 const MAX_LINEA = 50; // el servidor no acepta más de 50 por línea
-const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
-  "septiembre", "octubre", "noviembre", "diciembre"];
 const FILTROS = [
   { id: "finde", texto: "Del finde" },
   { id: "Pastelería", texto: "Pastelería" },
@@ -31,7 +29,8 @@ const estado = {
   bandeja: { codigo: "", lineas: [], actualizado: 0 },
   filtro: "finde",
   filtroElegido: false, // la persona ha tocado un filtro: no se le cambia solo
-  enviando: false,
+  enviando: false,      // hay una petición a la hoja en curso
+  traspaso: false,      // ya se ha mandado a WhatsApp; se libera al volver o al reabrir la hoja
 };
 
 // ---------- Datos ----------
@@ -89,11 +88,13 @@ function leerBandeja() {
     if (!l || typeof l.id !== "string" || !l.id || !cantidadValida(l.cantidad)) continue;
     porId.set(l.id, Math.min(MAX_LINEA, (porId.get(l.id) ?? 0) + l.cantidad));
   }
-  return {
+  const b = {
     codigo: codigo || (porId.size ? codigoPedido() : ""),
     lineas: [...porId].map(([id, cantidad]) => ({ id, cantidad })),
     actualizado: typeof bruto?.actualizado === "number" ? bruto.actualizado : 0,
   };
+  if (codigo && typeof bruto?.enviado === "string") b.enviado = bruto.enviado;
+  return b;
 }
 
 function guardarBandeja() {
@@ -110,7 +111,21 @@ function nuevoCodigo() {
   let c = codigoPedido();
   while (c === estado.bandeja.codigo) c = codigoPedido();
   estado.bandeja.codigo = c;
+  delete estado.bandeja.enviado;
   guardarBandeja();
+}
+
+/**
+ * Huella de un pedido (sin el código): si un envío no se confirmó y luego cambia algo,
+ * el siguiente envío estrena código para que la hoja no conteste «duplicado» con el pedido viejo.
+ * Es un resumen numérico: no guarda en el navegador el nombre ni las notas.
+ */
+function huella(pedido) {
+  const { codigo, ...resto } = pedido;
+  const texto = JSON.stringify(resto);
+  let h = 5381;
+  for (let i = 0; i < texto.length; i++) h = ((h * 33) ^ texto.charCodeAt(i)) >>> 0;
+  return h.toString(36);
 }
 
 function vaciarBandeja() {
@@ -161,10 +176,13 @@ function avisoVitrina(texto) {
   a.hidden = !texto;
 }
 
-function avisoHoja(texto) {
+/** Aviso de la hoja (fuera del formulario, para que se vea aunque la bandeja quede vacía). */
+function avisoHoja(texto, { foco = false } = {}) {
   const a = $(".hoja__aviso");
   a.textContent = texto;
-  if (texto) a.scrollIntoView?.({ block: "nearest" });
+  if (!texto) return;
+  if (foco) a.focus({ preventScroll: true });
+  a.scrollIntoView?.({ block: "nearest" });
 }
 
 // ---------- Vitrina ----------
@@ -174,6 +192,7 @@ function pintarVentana(ahora) {
   const el = $(".encargos__ventana");
   el.textContent = v.abierta ? `La carta del finde · ${v.texto}` : `${v.texto} · Encargos de todo el catálogo`;
   el.classList.toggle("encargos__ventana--abierta", v.abierta);
+  $(".como__antelacion").textContent = `${horasAntelacion(estado.datos.ajustes)} horas`;
   return v;
 }
 
@@ -299,11 +318,6 @@ function pintarBandeja() {
 
 // ---------- Hoja ----------
 
-function fechaLarga(iso) {
-  const [a, m, d] = iso.split("-").map(Number);
-  return `${DIAS[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]}, ${d} de ${MESES[m - 1]}`;
-}
-
 function sumarDias(iso, n) {
   const [a, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
@@ -369,8 +383,8 @@ const MOTIVOS = {
   pago_previo: "lo pide la tienda",
 };
 
-function senalLocal(fecha = $("#f-fecha").value, movil = "") {
-  return evaluarSenal({ lineas: estado.bandeja.lineas, fecha, movil }, estado.datos.catalogo, estado.datos.ajustes, false);
+function senalLocal(fecha = $("#f-fecha").value, movil = "", lineas = estado.bandeja.lineas) {
+  return evaluarSenal({ lineas, fecha, movil }, estado.datos.catalogo, estado.datos.ajustes, false);
 }
 
 // Estimación neutral de la señal; la Tarea 9 la sustituye por el bloque de pago.
@@ -402,14 +416,35 @@ function abrirHoja() {
   fecha.min = min;
   fecha.max = max;
   $("#ayuda-fecha").textContent = `A partir del ${fechaLarga(min)}.`;
-  $(".hoja__hecho").hidden = true;
+  if (!estado.enviando) {
+    liberarTraspaso();
+    $(".hoja__hecho").hidden = true;
+    avisoHoja("");
+  }
   pintarLineas();
   if (!hoja.open) hoja.showModal();
 }
 
 function cerrarHoja() {
   const hoja = $("#hoja-bandeja");
-  if (hoja.open) hoja.close();
+  if (hoja.open && !estado.enviando) hoja.close();
+}
+
+/** Tras abrir WhatsApp sin salir de la página (la app lo captura), se puede volver a encargar. */
+function liberarTraspaso() {
+  if (!estado.traspaso) return;
+  estado.traspaso = false;
+  ponerEnviando(false);
+}
+
+/** Mientras hay una petición en curso no se cierra la hoja ni se cambia nada en ella. */
+function bloquearHoja(si) {
+  const hoja = $("#hoja-bandeja");
+  hoja.toggleAttribute("data-enviando", si);
+  $$(".hoja__cerrar, .hoja__lineas button, #form-encargo input, #form-encargo textarea", hoja)
+    .forEach((el) => { el.disabled = si; });
+  // Recupera los «+» desactivados por tope (salvo si ya se enseña «Abriendo WhatsApp…»).
+  if (!si && $(".hoja__hecho").hidden) pintarLineas();
 }
 
 /** Al cerrarse la hoja (Escape, «Cerrar» o tocar fuera), el foco vuelve a la bandeja. */
@@ -527,7 +562,7 @@ function mandar(pedido) {
  * Devuelve la respuesta del servidor (o {ok:false, error:"timeout"|"red"} si no la hubo).
  */
 export async function enviarEncargo(form = $("#form-encargo")) {
-  if (estado.enviando) return { ok: false, error: "en_curso" };
+  if (estado.enviando || estado.traspaso) return { ok: false, error: "en_curso" };
   limpiarErrores();
   if (!estado.bandeja.lineas.length) {
     avisoHoja("Tu bandeja está vacía.");
@@ -540,6 +575,12 @@ export async function enviarEncargo(form = $("#form-encargo")) {
   }
   estado.enviando = true;
   ponerEnviando(true);
+  bloquearHoja(true);
+  // Un envío anterior quedó sin confirmar y el pedido ha cambiado: código nuevo.
+  if (estado.bandeja.enviado && estado.bandeja.enviado !== huella(pedido)) {
+    nuevoCodigo();
+    pedido.codigo = estado.bandeja.codigo;
+  }
   if (estado.bandeja.codigo !== pedido.codigo) { estado.bandeja.codigo = pedido.codigo; guardarBandeja(); }
 
   let resp;
@@ -555,11 +596,24 @@ export async function enviarEncargo(form = $("#form-encargo")) {
   }
   if (!resp || typeof resp !== "object") resp = { ok: false, error: "interno" };
 
+  // Ya hay respuesta: se devuelven los controles (para poder enfocar un campo con error),
+  // pero la hoja sigue sin cerrarse y el botón sin pulsarse hasta terminar.
+  bloquearHoja(false);
   let navega = false;
   try {
     navega = await trasRespuesta(resp, pedido);
   } finally {
-    if (!navega) { estado.enviando = false; ponerEnviando(false); }
+    estado.enviando = false;
+    if (navega) estado.traspaso = true; // el botón sigue en «Enviando…» hasta volver
+    else ponerEnviando(false);
+  }
+  if (!navega) {
+    // El aviso o el primer campo con error ya tienen el foco; si no, que no se pierda en el body.
+    const hoja = $("#hoja-bandeja");
+    if (!hoja.contains(document.activeElement) || document.activeElement === hoja) {
+      if ($(".hoja__aviso").textContent) $(".hoja__aviso").focus();
+      else $(".hoja__enviar").focus();
+    }
   }
   return resp;
 }
@@ -583,16 +637,18 @@ function datosMensaje(pedido, { total, senal }) {
 
 const numero = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-function irAWhatsApp(mensaje, registrado, codigo) {
+function irAWhatsApp(mensaje, registrado, codigo, nota = "") {
   const url = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(mensaje)}`;
   $(".hoja__pedido").hidden = true;
   $(".hoja__form").hidden = true;
   $(".hoja__vacia").hidden = true;
-  $(".hoja__hecho-texto").textContent = registrado
+  avisoHoja("");
+  $(".hoja__hecho-texto").textContent = (nota ? `${nota} ` : "") + (registrado
     ? `Tu encargo ${codigo} está anotado. Envía el mensaje y te lo confirmamos por WhatsApp.`
-    : `No hemos podido anotarlo en la web, pero va por WhatsApp con el código ${codigo}. Envía el mensaje y te lo confirmamos.`;
+    : `No hemos podido anotarlo en la web, pero va por WhatsApp con el código ${codigo}. Envía el mensaje y te lo confirmamos.`);
   $(".hoja__hecho-wa").href = url;
   $(".hoja__hecho").hidden = false;
+  $(".hoja__hecho-titulo").focus();
   location.href = url;
 }
 
@@ -601,7 +657,11 @@ function irAWhatsApp(mensaje, registrado, codigo) {
  * Gancho para la Tarea 9: la rama de `resp.pagoUrl` (y `pagoError`) va aquí, antes de WhatsApp.
  */
 async function trasRespuesta(resp, pedido) {
-  const local = { total: totalLocal(), senal: senalLocal(pedido.fecha, pedido.movil) };
+  // Todo sale de lo que se envió (`pedido`), no de la bandeja, que podría haber cambiado.
+  const local = {
+    total: calcularTotal(pedido.lineas, estado.datos.catalogo),
+    senal: senalLocal(pedido.fecha, pedido.movil, pedido.lineas),
+  };
 
   if (resp.ok === true) {
     // Tarea 9: si resp.pagoUrl → guardar {codigo, mensaje} en sessionStorage["lm-pago"] y navegar a pagoUrl.
@@ -609,21 +669,23 @@ async function trasRespuesta(resp, pedido) {
     const senal = !resp.demo && resp.senal && typeof resp.senal === "object" ? resp.senal : local.senal;
     const codigo = typeof resp.codigo === "string" && /^R-\d{4}$/.test(resp.codigo) ? resp.codigo : pedido.codigo;
     const mensaje = mensajeWhatsApp(datosMensaje({ ...pedido, codigo }, { total, senal }));
+    const nota = resp.duplicado && Math.abs(total - local.total) > 0.01
+      ? "Ya teníamos un encargo con este código; te mostramos el que registramos." : "";
     if (typeof resp.quedan === "number") estado.datos.quedan = resp.quedan;
     vaciarBandeja();
     pintarBandeja();
-    irAWhatsApp(mensaje, true, codigo);
+    irAWhatsApp(mensaje, true, codigo, nota);
     return true;
   }
 
   switch (resp.error) {
     case "codigo_en_uso": // ya se reintentó una vez con otro código
       nuevoCodigo();
-      avisoHoja("No hemos podido guardar tu encargo. Vuelve a intentarlo en un momento.");
+      avisoHoja("No hemos podido guardar tu encargo. Vuelve a intentarlo en un momento.", { foco: true });
       return false;
     case "cancelado":
       nuevoCodigo();
-      avisoHoja("Ese encargo se canceló; puedes volver a enviarlo.");
+      avisoHoja("Ese encargo se canceló; puedes volver a enviarlo.", { foco: true });
       return false;
     case "agotada": {
       if (typeof resp.quedan === "number") estado.datos.quedan = Math.max(0, resp.quedan);
@@ -637,7 +699,7 @@ async function trasRespuesta(resp, pedido) {
       avisoHoja(q
         ? `Solo quedan ${q} de ${nombre}. Hemos ajustado tu bandeja: revísala y vuelve a enviarla.`
         : `Lo sentimos: ${nombre}, la pieza de la semana, se ha agotado. ${estado.bandeja.lineas.length
-          ? "La hemos quitado de tu bandeja; puedes enviar el resto." : "Tu bandeja se ha quedado vacía."}`);
+          ? "La hemos quitado de tu bandeja; puedes enviar el resto." : "Tu bandeja se ha quedado vacía."}`, { foco: true });
       return false;
     }
     case "fecha":
@@ -654,14 +716,14 @@ async function trasRespuesta(resp, pedido) {
     }
     case "producto":
     case "cantidad":
-      avisoHoja("Revisa tu bandeja: algún producto ha cambiado.");
+      avisoHoja("Revisa tu bandeja: algún producto ha cambiado.", { foco: true });
       await recargarDatos();
       return false;
     default: {
       // "interno", timeout, red o una respuesta que no entendemos: el pedido va igual por WhatsApp.
-      const lineas = mensajeWhatsApp(datosMensaje(pedido, local)).split("\n");
-      lineas[0] = lineas[0].replace(/:$/, " (no registrado en la web):");
-      irAWhatsApp(lineas.join("\n"), false, pedido.codigo);
+      estado.bandeja.enviado = huella(pedido); // si luego cambia, el próximo envío estrena código
+      guardarBandeja();
+      irAWhatsApp(mensajeWhatsApp(datosMensaje(pedido, local), { noRegistrado: true }), false, pedido.codigo);
       return true;
     }
   }
@@ -712,6 +774,7 @@ function conectar() {
   const hoja = $("#hoja-bandeja");
   hoja.addEventListener("keydown", atraparFoco);
   hoja.addEventListener("close", alCerrarHoja);
+  hoja.addEventListener("cancel", (e) => { if (estado.enviando) e.preventDefault(); }); // Escape durante el envío
   hoja.addEventListener("click", (e) => {
     // Tocar fuera de la hoja (en el velo) la cierra.
     if (e.target !== hoja) return;
@@ -740,11 +803,15 @@ function conectar() {
     if (err) { err.hidden = true; err.textContent = ""; }
   });
 
+  // Al volver de WhatsApp sin que la página se haya descargado (la app capturó el enlace).
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") liberarTraspaso();
+  });
   // Volver atrás desde WhatsApp con la página en caché: se recupera el estado real.
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted) return;
-    estado.enviando = false;
-    ponerEnviando(false);
+    liberarTraspaso();
+    if (estado.enviando) return;
     estado.bandeja = leerBandeja();
     cerrarHoja();
     pintarTodo();

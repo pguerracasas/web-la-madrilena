@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   normalizarMovil, calcularTotal, evaluarSenal, fechaMinima, ventanaCarta,
-  codigoPedido, mensajeWhatsApp, eur,
+  codigoPedido, mensajeWhatsApp, eur, fechaLarga, horasAntelacion,
 } from "../../js/lib/pedido.js";
 import { catalogo, ajustes, casosSenal } from "./fixtures.mjs";
 
@@ -107,4 +107,25 @@ test("ajustes numéricos y booleanos llegan como texto", () => {
   assert.equal(fechaMinima(d, { temporada: "FALSE" }), "2027-01-06");
   for (const v of ["no", "", undefined]) assert.equal(fechaMinima(d, { temporada: v }), "2027-01-06");
   for (const v of ["sí", "SI", " true ", "1", "x", true]) assert.equal(fechaMinima(d, { temporada: v }), "2027-01-07");
+});
+
+test("fechaLarga: día de la semana, número y mes en español", () => {
+  assert.equal(fechaLarga("2027-01-10"), "domingo, 10 de enero");
+  assert.equal(fechaLarga("2027-04-10"), "sábado, 10 de abril");
+  assert.equal(fechaLarga("2028-02-29"), "martes, 29 de febrero");
+});
+
+test("horasAntelacion: 48 h, o 72 h en temporada (con los valores de la hoja)", () => {
+  assert.equal(horasAntelacion({ temporada: false }), 48);
+  assert.equal(horasAntelacion({}), 48);
+  assert.equal(horasAntelacion(undefined), 48);
+  assert.equal(horasAntelacion({ temporada: "no" }), 48);
+  for (const v of [true, "sí", "Si", " x ", "TRUE", "1"]) assert.equal(horasAntelacion({ temporada: v }), 72, String(v));
+});
+
+test("mensajeWhatsApp con noRegistrado lo dice en la primera línea", () => {
+  const m = mensajeWhatsApp(base, { noRegistrado: true });
+  assert.equal(m.split("\n")[0], "Hola, soy Ana. Este es mi pedido R-1234 (no registrado en la web):");
+  assert.equal(mensajeWhatsApp(base).split("\n")[0], "Hola, soy Ana. Este es mi pedido R-1234:");
+  assert.ok(!mensajeWhatsApp(base, {}).includes("no registrado"));
 });

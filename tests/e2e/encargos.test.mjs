@@ -38,15 +38,23 @@ async function abrirEncargos(opciones = {}) {
   return r;
 }
 
-/** Intercepta wa.me: cuenta las navegaciones y devuelve el texto del mensaje. */
-async function vigilarWhatsApp(page) {
+/**
+ * Intercepta wa.me: cuenta las navegaciones y devuelve el texto del mensaje.
+ * Con `sinSalir`, responde 204 como cuando el móvil abre la app de WhatsApp y la página no se descarga.
+ */
+async function vigilarWhatsApp(page, { sinSalir = false } = {}) {
   const visitas = [];
   await page.route(/^https:\/\/wa\.me\//, (route) => {
     visitas.push(route.request().url());
+    if (sinSalir) return route.fulfill({ status: 204 });
     return route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>WhatsApp</title><p>WhatsApp</p>" });
   });
   return visitas;
 }
+const esperarVisitas = async (visitas, n) => {
+  for (let i = 0; i < 60 && visitas.length < n; i++) await espera(100);
+  assert.equal(visitas.length, n, `se esperaban ${n} aperturas de WhatsApp`);
+};
 const textoDe = (url) => new URL(url).searchParams.get("text");
 
 async function llenarBandeja(page) {
@@ -304,8 +312,7 @@ test("si se envía dos veces seguidas, la API recibe el mismo código y se naveg
     await page.waitForURL(/^https:\/\/wa\.me\//);
     await espera(600);
     const envios = llamadas.filter((l) => l.accion === "encargo");
-    assert.ok(envios.length >= 1);
-    assert.equal(new Set(envios.map((e) => e.codigo)).size, 1, "códigos distintos");
+    assert.equal(envios.length, 1, "la API debía recibir un solo envío");
     assert.equal(visitas.length, 1, "más de una navegación");
   } finally { await cerrar(); }
 });
@@ -587,4 +594,133 @@ test("la bandeja fija no tapa el contenido: el final de main queda por encima de
     });
     assert.ok(r.legalBottom <= r.barraTop + 1, `el pie acaba en ${r.legalBottom} y la bandeja empieza en ${r.barraTop}`);
   } finally { await cerrar(); }
+});
+
+test("si WhatsApp se abre sin salir de la página (204), se puede hacer otro encargo después", async () => {
+  const { page, llamadas, cerrar } = await abrirEncargos({ respuestas: { encargo: (d) => ({ ...OK, codigo: d.codigo }) } });
+  try {
+    const visitas = await vigilarWhatsApp(page, { sinSalir: true });
+    await llenarBandeja(page);
+    await rellenarHoja(page);
+    await enviarHoja(page);
+    await esperarVisitas(visitas, 1);
+    await hoja(page).locator(".hoja__hecho").waitFor();
+    await hoja(page).getByRole("button", { name: "Cerrar" }).click();
+    assert.equal(await hoja(page).isVisible(), false);
+    await mas(page, "napolitana").click();
+    await bandeja(page).click();
+    const boton = hoja(page).locator(".hoja__enviar");
+    assert.equal(await boton.isVisible(), true);
+    assert.equal(await boton.isDisabled(), false);
+    assert.match(await boton.innerText(), /Reservar por WhatsApp/);
+    await enviarHoja(page);
+    await esperarVisitas(visitas, 2);
+    const envios = llamadas.filter((l) => l.accion === "encargo");
+    assert.equal(envios.length, 2);
+    assert.notEqual(envios[0].codigo, envios[1].codigo, "un encargo nuevo lleva código nuevo");
+    assert.deepEqual(envios[1].lineas, [{ id: "napolitana", cantidad: 1 }]);
+    assert.match(textoDe(visitas[1]), /Napolitana de chocolate/);
+    assert.deepEqual(sinErrores(page), []);
+  } finally { await cerrar(); }
+});
+
+test("mientras se envía, la hoja no se cierra y no se puede cambiar nada; el mensaje sale de lo enviado", async () => {
+  const { page, cerrar } = await abrirEncargos({ respuestas: { encargo: async () => { await espera(800); return { ok: false, error: "interno" }; } } });
+  try {
+    const visitas = await vigilarWhatsApp(page, { sinSalir: true });
+    await llenarBandeja(page);
+    await rellenarHoja(page);
+    await enviarHoja(page);
+    await espera(100);
+    const h = hoja(page);
+    await page.keyboard.press("Escape");
+    assert.equal(await h.isVisible(), true, "Escape cerró la hoja durante el envío");
+    assert.equal(await h.getByRole("button", { name: "Cerrar" }).isDisabled(), true);
+    assert.equal(await h.getByRole("button", { name: /Uno más de Cañitas de crema/ }).isDisabled(), true);
+    assert.equal(await h.getByLabel("Nombre").isDisabled(), true);
+    // Aunque la bandeja cambiase por otro lado, el mensaje sale de lo que se envió.
+    await page.evaluate(() => document.querySelector('.ficha[data-id="canitas"] .ficha__mas').click());
+    await esperarVisitas(visitas, 1);
+    const texto = textoDe(visitas[0]);
+    assert.match(texto, /Total: 27,55 €/);
+    assert.match(texto, /• 1 ud Cañitas de crema/);
+  } finally { await cerrar(); }
+});
+
+test("agotada con solo la pieza en la bandeja: el aviso se ve y recibe el foco", async () => {
+  const { page, cerrar } = await abrirEncargos({ respuestas: { encargo: { ok: false, error: "agotada", quedan: 0 } } });
+  try {
+    await mas(page, "milhojas").click();
+    await rellenarHoja(page);
+    await enviarHoja(page);
+    const aviso = hoja(page).locator(".hoja__aviso");
+    await aviso.filter({ hasText: /agotad/i }).waitFor();
+    assert.equal(await aviso.isVisible(), true, "el aviso quedó oculto");
+    assert.equal(await aviso.getAttribute("role"), "alert");
+    assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("hoja__aviso")), true, "el foco no está en el aviso");
+    assert.match(await aviso.innerText(), /bandeja se ha quedado vacía/i);
+  } finally { await cerrar(); }
+});
+
+test("tras un envío sin confirmar, el mismo pedido reusa el código y uno cambiado estrena código", async () => {
+  let n = 0;
+  const { page, llamadas, cerrar } = await abrirEncargos({
+    respuestas: { encargo: (d) => (++n < 3 ? { ok: false, error: "interno" } : { ...OK, codigo: d.codigo }) },
+  });
+  try {
+    const visitas = await vigilarWhatsApp(page, { sinSalir: true });
+    await llenarBandeja(page);
+    await rellenarHoja(page);
+    await enviarHoja(page);
+    await esperarVisitas(visitas, 1);
+    const reabrir = async () => {
+      await hoja(page).getByRole("button", { name: "Cerrar" }).click();
+      await bandeja(page).click();
+    };
+    await reabrir();
+    await enviarHoja(page);
+    await esperarVisitas(visitas, 2);
+    await hoja(page).getByRole("button", { name: "Cerrar" }).click();
+    await mas(page, "canitas").click();
+    await bandeja(page).click();
+    await enviarHoja(page);
+    await esperarVisitas(visitas, 3);
+    const envios = llamadas.filter((l) => l.accion === "encargo");
+    assert.equal(envios.length, 3);
+    assert.equal(envios[1].codigo, envios[0].codigo, "el mismo pedido debe repetir código");
+    assert.notEqual(envios[2].codigo, envios[0].codigo, "un pedido cambiado debe llevar código nuevo");
+    assert.ok(textoDe(visitas[2]).includes(envios[2].codigo));
+    const g = await page.evaluate(() => localStorage.getItem("lm-bandeja"));
+    assert.equal(g, null, "tras registrarse, la bandeja se vacía");
+  } finally { await cerrar(); }
+});
+
+test("duplicado con otro total: el mensaje usa el del servidor y se avisa", async () => {
+  const { page, cerrar } = await abrirEncargos({
+    respuestas: { encargo: (d) => ({ ok: true, duplicado: true, codigo: d.codigo, total: 41.5, senal: { obligatoria: true, importe: 12.45 } }) },
+  });
+  try {
+    const visitas = await vigilarWhatsApp(page, { sinSalir: true });
+    await llenarBandeja(page);
+    await rellenarHoja(page);
+    await enviarHoja(page);
+    await esperarVisitas(visitas, 1);
+    assert.match(textoDe(visitas[0]), /Total: 41,50 €/);
+    assert.match(await hoja(page).locator(".hoja__hecho").innerText(), /Ya teníamos un encargo con este código; te mostramos el que registramos\./);
+  } finally { await cerrar(); }
+});
+
+test("en temporada se pide 72 h de antelación y la página lo dice", async () => {
+  const { page, cerrar } = await abrirEncargos({ respuestas: { datos: datosApi({ ajustes: { ...R.ajustes, temporada: "sí" } }) } });
+  try {
+    assert.match(await page.locator(".como__regla").innerText(), /72 horas/);
+    assert.doesNotMatch(await page.locator(".como__regla").innerText(), /48 horas/);
+    await mas(page, "canitas").click();
+    await bandeja(page).click();
+    assert.equal(await hoja(page).getByLabel("Día de recogida").getAttribute("min"), "2027-01-11");
+  } finally { await cerrar(); }
+  const normal = await abrirEncargos();
+  try {
+    assert.match(await normal.page.locator(".como__regla").innerText(), /48 horas/);
+  } finally { await normal.cerrar(); }
 });

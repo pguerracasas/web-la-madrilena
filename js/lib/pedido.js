@@ -39,9 +39,13 @@ export function evaluarSenal({ lineas, fecha, movil }, catalogo, ajustes, pagoPr
   return { obligatoria: motivos.length > 0, motivos, importe: round2(total * numero(ajustes.senal_pct, 30) / 100) };
 }
 
+/** Antelación mínima de un encargo, en horas: 48, o 72 si `temporada` está marcada. */
+export function horasAntelacion(ajustes) {
+  return esVerdadero(ajustes?.temporada) ? 72 : 48;
+}
+
 export function fechaMinima(ahora, ajustes) {
-  const horas = esVerdadero(ajustes?.temporada) ? 72 : 48;
-  return horaMadrid(new Date(ahora.getTime() + horas * 3600 * 1000)).iso;
+  return horaMadrid(new Date(ahora.getTime() + horasAntelacion(ajustes) * 3600 * 1000)).iso;
 }
 
 const quitaAcentos = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -87,7 +91,8 @@ export function codigoPedido(rand = Math.random) {
   return `R-${String(n).padStart(4, "0")}`;
 }
 
-function fechaLarga(iso) {
+/** "2027-01-10" → "domingo, 10 de enero". */
+export function fechaLarga(iso) {
   const [a, m, d] = iso.split("-").map(Number);
   const dow = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
   return `${DIAS[dow]}, ${d} de ${MESES[m - 1]}`;
@@ -98,8 +103,9 @@ function cantidadTexto(l) {
   return `${l.cantidad} ${l.unidad}`;
 }
 
-export function mensajeWhatsApp(p) {
-  const out = [`Hola, soy ${p.nombre}. Este es mi pedido ${p.codigo}:`, ""];
+/** Mensaje del pedido. Con `noRegistrado`, avisa de que la hoja no lo confirmó. */
+export function mensajeWhatsApp(p, { noRegistrado = false } = {}) {
+  const out = [`Hola, soy ${p.nombre}. Este es mi pedido ${p.codigo}${noRegistrado ? " (no registrado en la web)" : ""}:`, ""];
   for (const l of p.lineas) out.push(`• ${cantidadTexto(l)} ${l.nombre}`);
   out.push("", `Tienda: ${p.tienda}`, `Recogida: ${fechaLarga(p.fecha)}`, `Nombre: ${p.nombre}`);
   if (p.notas) out.push(`Notas: ${p.notas}`);

@@ -362,7 +362,16 @@ html:has(.hoja[open]) { overflow: hidden; }
   font-size: .9rem;
 }
 .hoja__senal[hidden] { display: none; }
-.hoja__aviso { margin: 0 0 1rem; color: var(--rojo); font-weight: 600; }
+.hoja__aviso {
+  margin: 0 0 1rem;
+  padding: .8rem 1rem;
+  border-radius: 10px;
+  background: var(--rojo-tenue);
+  color: var(--rojo-osc);
+  font-weight: 600;
+}
+.hoja__aviso:focus { outline: none; box-shadow: inset 0 0 0 2px var(--rojo); }
+.hoja__hecho-titulo:focus { outline: none; }
 .hoja__aviso:empty { display: none; }
 .hoja__enviar { width: 100%; }
 .hoja__ayuda { margin: .75rem 0 0; color: var(--suave); font-size: .85rem; text-align: center; }

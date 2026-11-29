@@ -3,17 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- La 404 se sirve en cualquier ruta: las rutas relativas se resuelven desde la raíz del dominio. -->
-  <base href="/">
+  <!-- La 404 se sirve en cualquier ruta (/una/ruta/vieja): las rutas relativas tienen que partir de la raíz de la web.
+       Con dominio propio la raíz es "/"; en GitHub Pages de proyecto (usuario.github.io/repositorio/) es "/repositorio/". -->
+  <script>
+    (function () {
+      var primero = location.pathname.split("/")[1];
+      var raiz = /\.github\.io$/i.test(location.hostname) && primero ? "/" + primero + "/" : "/";
+      // Se escriben aquí (y no como etiquetas sueltas) para que el navegador no los pida antes con la ruta equivocada.
+      document.write('<base href="' + raiz + '">'
+        + '<link rel="stylesheet" href="css/base.css">'
+        + '<script type="module" src="js/paginas/simple.js"><\/script>');
+    })();
+  </script>
   <title>Página no encontrada · La Madrileña</title>
-  <meta name="description" content="Esta página no existe.">
+  <meta name="description" content="Esta página no existe en la web de La Madrileña. Vuelve al inicio o mira los encargos.">
+  <meta name="robots" content="noindex">
   <meta name="theme-color" content="#f6efe4">
+  <!-- Redes sociales. og:image es relativa: cuando se conozca el dominio, pon la dirección completa (https://…/images/bandeja-milhojas.jpg). -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="La Madrileña">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:title" content="Página no encontrada · La Madrileña">
+  <meta property="og:description" content="Esta página no existe en la web de La Madrileña. Vuelve al inicio o mira los encargos.">
+  <meta property="og:image" content="images/bandeja-milhojas.jpg">
+  <meta property="og:image:width" content="1132">
+  <meta property="og:image:height" content="1005">
+  <meta property="og:image:alt" content="Una bandeja de milhojas de La Madrileña">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="images/icono.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
-  <link rel="stylesheet" href="css/base.css">
-  <script type="module" src="js/paginas/simple.js"></script>
 </head>
 <body>
   <main id="contenido">
@@ -21,6 +41,7 @@
       <p class="mono">Error 404</p>
       <h1>Esta página <i>no está</i><br> en la vitrina.</h1>
       <p class="lead">Puede que el enlace sea antiguo o que se haya escrito mal. Lo que buscas seguro que está aquí:</p>
+      <noscript><p><a href="/">Ir a la página de inicio de La Madrileña</a></p></noscript>
       <p class="acciones">
         <a class="btn" href="index.html">Volver al inicio</a>
         <a class="btn btn--sec" href="encargos.html">Ver los encargos</a>

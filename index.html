@@ -6,6 +6,17 @@
   <title>La Madrileña · Panadería en Vigo desde 1874</title>
   <meta name="description" content="Panadería y pastelería artesana en Vigo desde 1874. Reserva la carta del finde y recógela en Churruca o en Rosalía de Castro.">
   <meta name="theme-color" content="#1f1712">
+  <!-- Redes sociales. og:image es relativa: cuando se conozca el dominio, pon la dirección completa (https://…/images/bandeja-milhojas.jpg). -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="La Madrileña">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:title" content="La Madrileña · Panadería en Vigo desde 1874">
+  <meta property="og:description" content="Panadería y pastelería artesana en Vigo desde 1874. Reserva la carta del finde y recógela en Churruca o en Rosalía de Castro.">
+  <meta property="og:image" content="images/bandeja-milhojas.jpg">
+  <meta property="og:image:width" content="1132">
+  <meta property="og:image:height" content="1005">
+  <meta property="og:image:alt" content="Una bandeja de milhojas de La Madrileña">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="images/icono.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,6 +26,110 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/inicio.css">
   <script type="module" src="js/paginas/inicio.js"></script>
+  <!-- Datos para Google. El horario tiene que ser el mismo que CONFIG.tiendas[].horario de js/config.js
+       (lo comprueba tests/e2e/seo.test.mjs): si cambia uno, cambia el otro. image y logo pasan a ser
+       direcciones completas (https://…) cuando se conozca el dominio. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Bakery",
+    "name": "La Madrileña",
+    "legalName": "Panadería A. Carballo La Madrileña, S.L.",
+    "description": "Panadería y pastelería artesana en Vigo desde 1874, con obrador propio en la rúa Churruca.",
+    "foundingDate": "1874",
+    "image": "images/bandeja-milhojas.jpg",
+    "logo": "images/icono.svg",
+    "priceRange": "€",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Rúa Churruca, 5",
+      "addressLocality": "Vigo",
+      "addressRegion": "Pontevedra",
+      "addressCountry": "ES"
+    },
+    "openingHoursSpecification": [
+      {
+        "@type": "OpeningHoursSpecification",
+        "dayOfWeek": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday"
+        ],
+        "opens": "08:00",
+        "closes": "14:30"
+      },
+      {
+        "@type": "OpeningHoursSpecification",
+        "dayOfWeek": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday"
+        ],
+        "opens": "17:00",
+        "closes": "21:00"
+      },
+      {
+        "@type": "OpeningHoursSpecification",
+        "dayOfWeek": "Sunday",
+        "opens": "08:30",
+        "closes": "14:30"
+      }
+    ],
+    "department": [
+      {
+        "@type": "Bakery",
+        "name": "La Madrileña · Rosalía de Castro",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Rúa Rosalía de Castro, 54",
+          "addressLocality": "Vigo",
+          "addressRegion": "Pontevedra",
+          "addressCountry": "ES"
+        },
+        "openingHoursSpecification": [
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday"
+            ],
+            "opens": "08:00",
+            "closes": "14:30"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday"
+            ],
+            "opens": "17:00",
+            "closes": "21:00"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": "Sunday",
+            "opens": "08:30",
+            "closes": "14:30"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body data-cabecera="transparente">
   <main id="contenido">

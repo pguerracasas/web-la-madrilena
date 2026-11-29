@@ -351,7 +351,7 @@ test("alta completa en menos de 20 s escribiendo como una persona", async () => 
 });
 
 // Público mayor: nada por debajo de 13 px, lo informativo a 14 px o más y los táctiles de 48 px.
-const INFORMATIVOS = [".franja", ".pasaporte .sello", ".pasaporte__cuenta", ".pasaporte__nota", ".pasaporte__ficha p", ".campo__error", ".campo__ayuda", ".opcion__dir", ".alta__legal", ".bienvenida__dato dt", ".bienvenida__dato dd", ".bienvenida__demo"];
+const INFORMATIVOS = [".franja", ".pasaporte__metas li", ".socio__garantia", ".ventaja__texto", ".ventaja__etiqueta", ".pasaporte .sello", ".pasaporte__cuenta", ".pasaporte__nota", ".pasaporte__ficha p", ".campo__error", ".campo__ayuda", ".opcion__dir", ".alta__legal", ".bienvenida__dato dt", ".bienvenida__dato dd", ".bienvenida__demo"];
 const medir = (page, raices) => page.evaluate(({ informativos, raices }) => {
   const visible = (el) => {
     const b = el.getBoundingClientRect();
@@ -404,3 +404,53 @@ for (const ancho of [320, 390, 1440]) {
     } finally { await cerrar(); }
   });
 }
+
+// ---------- Ronda de arreglos 1 ----------
+
+test("el club explica los premios: 4 y 8 sellos, sorpresa del obrador, Familia 1874, sin cuotas", async () => {
+  const { page, cerrar } = await abrirClub();
+  try {
+    const metas = await page.locator(".pasaporte .pasaporte__metas").innerText();
+    assert.match(metas, /Con 4 sellos, regalo/);
+    assert.match(metas, /Con 8, eres Maestro 1874/);
+    // textContent: los lectores de pantalla leen «Sorpresa del obrador: el primer finde…».
+    const main = (await page.locator("main").textContent()).replace(/\s+/g, " ");
+    assert.match(main, /Sorpresa del obrador: el primer finde de cada mes, con compras desde 12 €, rasca y gana/);
+    assert.match(main, /Familia 1874: pastel de cumpleaños, prioridad en Navidad y una mañana en el obrador/);
+    assert.match(main, /Sin cuotas y sin aplicación/);
+    // Los premios van antes del formulario.
+    const orden = await page.evaluate(() => {
+      const v = document.querySelector(".ventajas"), f = document.querySelector("#alta");
+      return Boolean(v.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    assert.equal(orden, true);
+  } finally { await cerrar(); }
+});
+
+test("un cumpleaños de hoy (hora de Madrid) vale aunque en UTC aún sea por la mañana; mañana no", async () => {
+  const { page, llamadas, cerrar } = await abrirClub(); // 10:42 en Madrid, 09:42 UTC
+  try {
+    assert.equal(await page.locator("#s-cumple").getAttribute("max"), "2026-11-29");
+    await rellenar(page);
+    await page.locator("#s-cumple").fill("2026-11-30");
+    await enviarAlta(page);
+    await page.locator("#error-cumple").waitFor();
+    assert.equal(socios(llamadas).length, 0);
+    await page.locator("#s-cumple").fill("2026-11-29");
+    await enviarAlta(page);
+    await tarjeta(page).waitFor();
+    assert.equal(socios(llamadas)[0].cumple, "2026-11-29");
+  } finally { await cerrar(); }
+});
+
+test("pasada la medianoche en Madrid (23:30 UTC), «hoy» ya es el día siguiente", async () => {
+  const { page, llamadas, cerrar } = await abrirClub({ hora: "2026-11-29T23:30:00Z" });
+  try {
+    assert.equal(await page.locator("#s-cumple").getAttribute("max"), "2026-11-30");
+    await rellenar(page);
+    await page.locator("#s-cumple").fill("2026-11-30");
+    await enviarAlta(page);
+    await tarjeta(page).waitFor();
+    assert.equal(socios(llamadas)[0].cumple, "2026-11-30");
+  } finally { await cerrar(); }
+});

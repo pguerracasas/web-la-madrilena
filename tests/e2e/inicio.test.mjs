@@ -149,6 +149,7 @@ test("el club enseña 8 sellos, 2 estampados de ejemplo, y lleva al alta", async
     const ejemplos = await page.locator(".club__sellos .sello:not(.sello--vacio)").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
     for (const l of ejemplos) assert.match(l, /ejemplo/);
     assert.match(await sellos.first().innerText(), /Milhojas/i);
+    assert.match(await page.locator(".club__texto").innerText(), /Con 4 sellos, regalo; con 8, eres Maestro 1874\./);
     const boton = page.locator(".club a.btn", { hasText: "Unirme al Club 1874" });
     assert.equal(await boton.getAttribute("href"), "club.html");
   } finally { await cerrar(); }

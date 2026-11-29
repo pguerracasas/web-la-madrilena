@@ -63,6 +63,33 @@
 .socio__cta { max-width: 30rem; margin: clamp(1.25rem, 4vw, 1.75rem) auto 0; }
 .socio__cta .btn { width: 100%; min-height: 3.6rem; font-size: 1.1rem; }
 
+.socio__garantia { margin: .85rem 0 0; color: var(--suave); font-weight: 500; }
+
+/* Premios del pasaporte (4 y 8 sellos) */
+.pasaporte__metas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: .75rem 1rem;
+  margin: 1.1rem 0 0;
+  padding: 1.1rem 0 0;
+  border-top: 1.5px dashed #cbb89c;
+  list-style: none;
+}
+.pasaporte__metas li { display: flex; align-items: center; gap: .8rem; font-weight: 600; line-height: 1.25; }
+.pasaporte__meta-sello {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  aspect-ratio: 1;
+  border: 2px solid var(--rojo);
+  border-radius: 50%;
+  color: var(--rojo);
+  font: 500 1.1rem/1 var(--mono);
+  transform: rotate(-8deg);
+}
+.pasaporte__meta-sello--lleno { background: var(--rojo); color: #fff; transform: rotate(6deg); }
+
 /* Sellos que se tocan */
 .club__sellos button.sello {
   margin: 0;
@@ -115,6 +142,37 @@
 @keyframes ficha-entra {
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: none; }
+}
+
+/* ---------- Lo que trae ser socio ---------- */
+.ventajas { padding-bottom: clamp(3rem, 7vw, 5rem); }
+.ventajas h2 { margin: 0 auto 1.25rem; max-width: 38rem; text-align: center; }
+.ventajas__lista {
+  display: grid;
+  gap: 1rem;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 760px) {
+  .ventajas__lista { grid-template-columns: 1fr 1fr; }
+}
+.ventaja {
+  padding: 1.25rem 1.35rem 1.35rem;
+  background: var(--papel) var(--grano);
+  border: 1.5px solid var(--linea);
+  border-radius: var(--radio);
+  box-shadow: 0 12px 30px rgba(31, 23, 18, .05);
+}
+.ventaja__etiqueta { margin: 0 0 .4rem; color: var(--rojo); }
+.ventaja__texto { margin: 0; }
+.ventaja__desc { display: block; }
+.ventaja__desc::first-letter { text-transform: uppercase; } /* el texto dice «…obrador: el primer finde…» */
+.ventaja__nombre {
+  display: block;
+  margin-bottom: .3rem;
+  font: 400 clamp(1.6rem, 1.35rem + 1vw, 2rem)/1.1 var(--serif);
 }
 
 /* ---------- Alta ---------- */

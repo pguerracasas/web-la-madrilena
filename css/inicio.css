@@ -327,6 +327,7 @@
 .club__rejilla { display: grid; gap: clamp(2.5rem, 5vw, 4rem); align-items: center; }
 .club__texto .mono { margin-bottom: 1rem; color: var(--rojo); }
 .club__texto .acciones { margin-top: 1.75rem; }
+.club__metas { margin: 1rem 0 0; font: italic 400 clamp(1.4rem, 1.2rem + .8vw, 1.75rem)/1.2 var(--serif); color: var(--rojo); }
 
 /* El pasaporte y sus sellos están en base.css (los comparte el club). */
 

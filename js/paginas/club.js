@@ -5,7 +5,7 @@
 import { CONFIG } from "../config.js";
 import { esc, montarMarco, activarApariciones, estampar } from "../lib/dom.js";
 import { cargarDatos, enviar } from "../lib/datos.js";
-import { resumenTiendas } from "../lib/horario.js";
+import { resumenTiendas, horaMadrid } from "../lib/horario.js";
 import { normalizarMovil } from "../lib/pedido.js";
 import { htmlSellos } from "../lib/pasaporte.js";
 
@@ -111,11 +111,15 @@ function marcarErrores(campos) {
   return conocidos.length;
 }
 
+/** Hoy en Madrid, "YYYY-MM-DD" (sea cual sea la zona del móvil). */
+const hoyMadrid = () => horaMadrid(new Date()).iso;
+
+/** Vacío, o una fecha real entre 1900 y hoy (en Madrid). */
 function cumpleValido(v) {
   if (!v) return true;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const d = new Date(`${v}T12:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= "1900-01-01" && d.getTime() <= Date.now();
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= "1900-01-01" && v <= hoyMadrid();
 }
 
 function leerFormulario(form) {
@@ -287,6 +291,7 @@ function iniciar() {
   // La franja roja va arriba del todo, encima de la cabecera (como en la maqueta).
   $(".saltar").after($(".franja"));
   pintarFranja();
+  $("#s-cumple").max = hoyMadrid();
   pintarSellos(CONFIG.respaldo.especialidades);
   conectar();
   activarApariciones();
@@ -298,7 +303,8 @@ function iniciar() {
       $("main").dataset.origen = d?.origen ?? "respaldo";
     });
 
-  setInterval(() => pintarFranja(), 60000);
+  // La franja y el tope del cumpleaños cambian con la hora de Madrid.
+  setInterval(() => { pintarFranja(); $("#s-cumple").max = hoyMadrid(); }, 60000);
 }
 
 if (typeof document !== "undefined" && document.querySelector("#form-socio")) iniciar();

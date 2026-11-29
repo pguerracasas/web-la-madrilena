@@ -12,7 +12,7 @@ var HOJAS_ = {
   Encargos: ["recibido", "codigo", "nombre", "movil", "tienda", "fecha", "lineas_json", "detalle", "total", "senal_obligatoria",
     "senal_importe", "pago_estado", "stripe_session", "estado", "recordatorio", "notas"],
   Empresas: ["recibido", "codigo", "empresa", "cif", "direccion", "contacto", "telefono", "email", "formato", "personas",
-    "frecuencia", "fecha", "importe", "prueba", "rgpd", "estado"],
+    "frecuencia", "fecha", "importe", "prueba", "rgpd", "estado", "notas"],
   PagoPrevio: ["movil", "motivo", "fecha", "activo"]
 };
 
@@ -178,6 +178,7 @@ function empresa_(d) {
     var fila = { recibido: new Date(), codigo: codigo, rgpd: "si", estado: "nuevo" };
     ["empresa", "cif", "direccion", "contacto", "telefono", "email", "formato", "personas", "frecuencia", "fecha", "importe",
       "prueba"].forEach(function (k) { fila[k] = limpiar_(texto_(d[k])); });
+    fila.notas = limpiar_(texto_(d.notas).slice(0, 300)); // alergias e indicaciones (la web limita a 300)
     anadir_(t, fila);
     return { ok: true, codigo: codigo };
   });

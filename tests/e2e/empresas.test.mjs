@@ -186,7 +186,8 @@ test("la fecha empieza con 48 h de antelación; con «Cada viernes» se llama «
     assert.equal(s.frecuencia, "semanal");
     assert.equal(s.fecha, "2026-12-04");
     const texto = await textoWa(gracias(page).locator('a[href^="https://wa.me/"]'));
-    assert.match(texto, /cada viernes desde el viernes, 4 de diciembre/);
+    assert.match(texto, /12 personas, cada viernes desde el 4 de diciembre; con bandeja de prueba\./);
+    assert.doesNotMatch(texto, /viernes desde el viernes/);
   } finally { await cerrar(); }
 });
 
@@ -244,7 +245,7 @@ test("con {ok:true, codigo:\"E-1234\"} se ve el agradecimiento y un enlace wa.me
     assert.equal(await wa.count(), 1);
     assert.match(await wa.getAttribute("href"), new RegExp(`^https://wa\\.me/${CONFIG.whatsapp}\\?text=`));
     assert.equal(await textoWa(wa),
-      "Hola, somos Gestoría Atlántico. Solicitud E-1234: Desayunos 1874, formato Reunión, 12 personas, un día el miércoles, 2 de diciembre; con bandeja de prueba. Contacto: Lucía Pereira.");
+      "Hola, somos Gestoría Atlántico. Solicitud E-1234: Desayunos 1874, formato Reunión, 12 personas, un día: el miércoles, 2 de diciembre; con bandeja de prueba. Contacto: Lucía Pereira.");
     assert.equal(await sinScrollHorizontal(page), true);
     assert.deepEqual(sinErrores(page), []);
   } finally { await cerrar(); }
@@ -442,6 +443,9 @@ for (const ancho of [320, 390, 1440]) {
       await gracias(page).waitFor();
       const g = await medir(page, ["main"]);
       assert.ok(await page.locator(".gracias p:visible").count() >= 3);
+      // El sello es decorativo: 13 px como mínimo.
+      const sello = parseFloat(await page.locator(".gracias__sello").evaluate((el) => getComputedStyle(el).fontSize));
+      assert.ok(sello >= 13, `el sello mide ${sello}px`);
       assert.deepEqual(g.pequenos, [], `gracias, texto de menos de 13 px:\n${g.pequenos.join("\n")}`);
       assert.deepEqual(g.flojos, [], `gracias, texto informativo de menos de 14 px:\n${g.flojos.join("\n")}`);
       assert.deepEqual(g.chicos, [], `gracias, táctiles de menos de 48 px:\n${g.chicos.join("\n")}`);

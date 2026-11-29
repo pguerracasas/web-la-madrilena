@@ -50,9 +50,12 @@ export function ajustarPersonas(valor) {
   return { n, nota: "" };
 }
 
-/** "Desayunos 1874, formato Reunión, 12 personas, un día el miércoles, 2 de diciembre; con bandeja de prueba. Contacto: …" */
+/** "Desayunos 1874, formato Reunión, 12 personas, un día: el miércoles, 2 de diciembre; con bandeja de prueba. Contacto: …" */
 export function mensajeWhatsApp(d, codigo = "") {
-  const cuando = d.frecuencia === "semanal" ? `cada viernes desde el ${fechaLarga(d.fecha)}` : `un día el ${fechaLarga(d.fecha)}`;
+  // Semanal: el día de la semana ya se sabe (viernes), así que va la fecha sola: "cada viernes desde el 4 de diciembre".
+  const cuando = d.frecuencia === "semanal"
+    ? `cada viernes desde el ${fechaLarga(d.fecha).replace(/^[^,]+, /, "")}`
+    : `un día: el ${fechaLarga(d.fecha)}`;
   const notas = d.notas ? ` Notas: ${d.notas.replace(/[.\s]+$/, "")}.` : "";
   return `Hola, somos ${d.empresa}. Solicitud${codigo ? ` ${codigo}` : ""}: Desayunos 1874, formato ${d.formato}, `
     + `${d.personas} personas, ${cuando}${d.prueba === "si" ? "; con bandeja de prueba" : ""}. Contacto: ${d.contacto}.${notas}`;

@@ -36,6 +36,18 @@ Todas van en la carpeta `images/productos/`, en **JPG**, con **proporción 4:5**
 | `tarta-santiago.jpg` | Tarta de Santiago con la cruz de azúcar glas bien marcada. |
 | `pan-maiz.jpg` | Un pan de maíz entero y otro partido, para ver la corteza y la miga. |
 
+### Desayunos 1874 (empresas · los 3 formatos)
+
+Estas tres van **en horizontal, con proporción 4:3** (por ejemplo, 1600 × 1200), también en `images/productos/`. Son las bandejas tal como llegan a la oficina, vistas un poco desde arriba.
+
+| Archivo | Qué debe salir |
+| --- | --- |
+| `desayuno.jpg` | La bandeja del formato Desayuno: mini croissants, napolitanas y bica cortada, sobre una mesa de oficina. |
+| `reunion.jpg` | La bandeja del formato Reunión: la bollería del desayuno más empanada en porciones y bocaditos salados. |
+| `celebracion.jpg` | La bandeja del formato Celebración: pasteles variados, milhojas y una tarta con mensaje (por ejemplo, «¡Enhorabuena!»). |
+
+Después de subirlas (paso 1 de abajo), hay que decirle a la web que ya existen: en `js/config.js`, dentro de `desayunos`, cambia `foto: ""` por `foto: "productos/desayuno"` (y lo mismo con `reunion` y `celebracion`). Mientras tanto, la página enseña el hueco con el nombre del formato.
+
 **Consejos para que queden bien:** luz natural de día (cerca de una ventana, sin flash), fondo sencillo (mármol, madera o el papel de la casa), el producto ocupando casi toda la foto y, si se puede, con la cinta o la etiqueta de La Madrileña.
 
 ## Cómo añadir o cambiar una foto

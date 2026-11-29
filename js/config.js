@@ -39,10 +39,11 @@ export const CONFIG = {
 
   desayunos: {
     minimoPersonas: 8,
+    // foto: vacía = hueco diseñado. Con la foto subida, "productos/desayuno" (ver images/README.md).
     formatos: [
-      { id: "desayuno", nombre: "Desayuno", precio: 4.5, incluye: "Mini croissant, napolitana y bica" },
-      { id: "reunion", nombre: "Reunión", precio: 6, incluye: "Lo del desayuno + empanada y bocaditos salados" },
-      { id: "celebracion", nombre: "Celebración", precio: 8, incluye: "Pasteles, milhojas y tarta con mensaje" },
+      { id: "desayuno", nombre: "Desayuno", precio: 4.5, foto: "", incluye: "Mini croissant, napolitana y bica" },
+      { id: "reunion", nombre: "Reunión", precio: 6, foto: "", incluye: "Lo del desayuno + empanada y bocaditos salados" },
+      { id: "celebracion", nombre: "Celebración", precio: 8, foto: "", incluye: "Pasteles, milhojas y tarta con mensaje" },
     ],
   },
 

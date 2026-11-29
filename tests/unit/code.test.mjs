@@ -375,6 +375,38 @@ test("empresa: código E- y fila", () => {
   assert.equal(g.post({ accion: "empresa", empresa: "Acme" }).error, "validacion");
 });
 
+test("empresa: las notas (alergias) se guardan, neutralizadas y con 300 caracteres como mucho", () => {
+  const g = montar();
+  const base = { accion: "empresa", empresa: "Acme", contacto: "Eva", telefono: "986000000", direccion: "Rúa 1", rgpd: "si" };
+  assert.equal(g.post({ ...base, notas: "Dos personas celíacas" }).ok, true);
+  assert.equal(g.post({ ...base, notas: "=HYPERLINK(\"http://malo\")" }).ok, true);
+  assert.equal(g.post({ ...base, notas: "x".repeat(400) }).ok, true);
+  const h = g.hoja("Empresas");
+  assert.equal(h.datos[0].at(-1), "notas");
+  const [a, b, c] = h.objetos();
+  assert.equal(a.notas, "Dos personas celíacas");
+  assert.equal(b.notas, "'=HYPERLINK(\"http://malo\")");
+  assert.equal(c.notas, "x".repeat(300));
+});
+
+test("pestaña Empresas sin la columna notas: se añade al final y se rellena", () => {
+  const viejas = ["recibido", "codigo", "empresa", "cif", "direccion", "contacto", "telefono", "email", "formato", "personas",
+    "frecuencia", "fecha", "importe", "prueba", "rgpd", "estado"];
+  const g = montar({}, (g) => {
+    const h = g.libro.insertSheet("Empresas");
+    h.appendRow(viejas);
+    h.appendRow([g.fecha("2026-01-01T10:00:00Z"), "E-0001", "Vieja", "", "Rúa 2", "Ana", "986111111", "", "Desayuno", 8, "puntual", "2026-01-09", "36.00", "si", "si", "nuevo"]);
+  });
+  const h = g.hoja("Empresas");
+  assert.deepEqual(h.datos[0], [...viejas, "notas"]);
+  const r = g.post({ accion: "empresa", empresa: "Acme", contacto: "Eva", telefono: "986000000", direccion: "Rúa 1", rgpd: "si", notas: "Sin lactosa" });
+  assert.equal(r.ok, true);
+  const [vieja, nueva] = h.objetos();
+  assert.equal(vieja.empresa, "Vieja");
+  assert.equal(nueva.notas, "Sin lactosa");
+  assert.equal(nueva.codigo, r.codigo);
+});
+
 test("errores: excepción inesperada, JSON roto y acción desconocida", () => {
   const g = montar();
   g.libro.getSheetByName = () => { throw new Error("Service Spreadsheets failed at line 42"); };

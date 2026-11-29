@@ -2,22 +2,215 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Empresas · La Madrileña</title>
-  <meta name="description" content="Desayunos y celebraciones para empresas en Vigo, preparados por La Madrileña.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Desayunos 1874 para empresas · La Madrileña</title>
+  <meta name="description" content="Desayunos 1874: bandejas de bollería, empanada y pasteles del día en tu oficina del centro de Vigo antes de las 9:00. Precio por persona y una sola factura al mes.">
   <meta name="theme-color" content="#f6efe4">
   <link rel="icon" href="images/icono.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/empresas.css">
   <script type="module" src="js/paginas/empresas.js"></script>
 </head>
 <body>
   <main id="contenido">
-    <section class="intro contenedor">
-      <p class="mono">Empresas · Vigo</p>
-      <h1>Desayunos para <i>la oficina</i>.</h1>
+    <!-- Portada -->
+    <section class="portada-emp contenedor" aria-labelledby="titular">
+      <div class="portada-emp__texto">
+        <p class="mono portada-emp__etiqueta">Desayunos 1874 · Empresas en Vigo</p>
+        <h1 id="titular">Desayunos y reuniones con producto del día, en tu oficina <i>antes de las 9</i></h1>
+        <p class="lead">Precio cerrado por persona, entrega con nuestro reparto y una sola factura al mes. <b>La primera bandeja de prueba es gratis.</b></p>
+        <ul class="portada-emp__datos" aria-label="En resumen">
+          <li><span class="mono">Desde</span> <b class="portada-emp__desde">4,50 € / persona</b></li>
+          <li><span class="mono">Mínimo</span> <b class="portada-emp__minimo">8 personas</b></li>
+          <li><span class="mono">Entrega</span> <b>Antes de las 9:00</b></li>
+        </ul>
+        <p class="portada-emp__cta"><a class="btn btn--tinta" href="#pedido">Calcular mi pedido</a></p>
+      </div>
+      <div class="portada-emp__foto" data-foto="oficina-bandeja" data-alt="Una bandeja de bollería de La Madrileña sobre la mesa de reuniones de una oficina"></div>
+    </section>
+
+    <!-- Así funciona -->
+    <section class="funciona" aria-labelledby="funciona-titulo">
+      <div class="contenedor">
+        <p class="mono funciona__etiqueta">Así funciona</p>
+        <h2 id="funciona-titulo">De nuestro obrador <i>a tu mesa</i>.</h2>
+        <ol class="pasos">
+          <li class="aparece">
+            <span class="pasos__num mono" aria-hidden="true">01</span>
+            <h3 class="pasos__titulo">Pide con <span class="pasos__horas">48 h</span></h3>
+            <p>Aquí mismo o por WhatsApp. Te llamamos para confirmarlo.</p>
+          </li>
+          <li class="aparece">
+            <span class="pasos__num mono" aria-hidden="true">02</span>
+            <h3 class="pasos__titulo">Se hace en el obrador</h3>
+            <p>Bollería, empanada y pasteles hechos esa misma mañana.</p>
+          </li>
+          <li class="aparece">
+            <span class="pasos__num mono" aria-hidden="true">03</span>
+            <h3 class="pasos__titulo">Llega antes de las 9:00 con nuestro reparto</h3>
+            <p>A tu oficina del centro de Vigo, lista para servir.</p>
+          </li>
+          <li class="aparece">
+            <span class="pasos__num mono" aria-hidden="true">04</span>
+            <h3 class="pasos__titulo">Una factura al mes</h3>
+            <p>Todas las entregas del mes juntas, con el CIF de la empresa.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Configurador y solicitud -->
+    <section class="pedido contenedor" id="pedido" aria-labelledby="pedido-titulo">
+      <header class="pedido__cabeza">
+        <p class="mono">Tu pedido</p>
+        <h2 id="pedido-titulo" tabindex="-1">Elige, calcula y <i>solicítalo</i>.</h2>
+        <p class="pedido__entrada">Te llamamos para confirmarlo antes de preparar nada. Sin permanencia.</p>
+      </header>
+
+      <form id="form-empresa" class="pedido__form" novalidate>
+        <div class="pedido__config">
+          <fieldset class="campo formatos">
+            <legend class="campo__etiqueta">Formato</legend>
+            <div class="formatos__lista"></div>
+          </fieldset>
+
+          <div class="campo personas">
+            <label for="e-personas">Personas</label>
+            <div class="personas__control">
+              <button class="personas__boton" type="button" data-paso="-1" aria-label="Quitar una persona" aria-controls="e-personas"><span aria-hidden="true">−</span></button>
+              <input id="e-personas" name="personas" type="number" inputmode="numeric" min="8" max="200" step="1" value="8" aria-describedby="ayuda-personas nota-personas">
+              <button class="personas__boton" type="button" data-paso="1" aria-label="Añadir una persona" aria-controls="e-personas"><span aria-hidden="true">+</span></button>
+            </div>
+            <small class="campo__ayuda" id="ayuda-personas">De 8 a 200 personas por entrega.</small>
+            <p class="personas__nota" id="nota-personas" aria-live="polite"></p>
+          </div>
+
+          <fieldset class="campo frecuencia">
+            <legend class="campo__etiqueta">¿Cada cuánto?</legend>
+            <div class="frecuencia__opciones">
+              <label class="opcion opcion--grande">
+                <input type="radio" name="frecuencia" value="puntual" checked>
+                <span class="opcion__texto"><span class="opcion__nombre">Un día</span><span class="opcion__dir">Para una reunión o una celebración.</span></span>
+              </label>
+              <label class="opcion opcion--grande">
+                <input type="radio" name="frecuencia" value="semanal">
+                <span class="opcion__texto"><span class="opcion__nombre">Cada viernes (Viernes Madrileño)</span><span class="opcion__dir">Todas las semanas, en la factura del mes.</span></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="campo">
+            <label for="e-fecha">Día</label>
+            <input id="e-fecha" name="fecha" type="date" aria-describedby="ayuda-fecha error-fecha">
+            <small class="campo__ayuda" id="ayuda-fecha"></small>
+            <p class="campo__error" id="error-fecha" hidden></p>
+          </div>
+        </div>
+
+        <aside class="pedido__resumen" aria-label="Tu pedido">
+          <p class="mono pedido__resumen-etiqueta">Desayunos 1874</p>
+          <p class="pedido__formato"></p>
+          <p class="calculo" aria-live="polite"></p>
+          <p class="pedido__regalo">La primera bandeja de prueba es gratis.</p>
+        </aside>
+
+        <div class="pedido__datos">
+          <h3 class="pedido__sub">Datos de la empresa</h3>
+          <div class="pedido__pareja">
+            <div class="campo">
+              <label for="e-empresa">Empresa</label>
+              <input id="e-empresa" name="empresa" type="text" autocomplete="organization" maxlength="120" aria-describedby="error-empresa">
+              <p class="campo__error" id="error-empresa" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="e-cif">CIF <span class="campo__opcional">(para la factura)</span></label>
+              <input id="e-cif" name="cif" type="text" autocapitalize="characters" spellcheck="false" maxlength="14" aria-describedby="error-cif">
+              <p class="campo__error" id="error-cif" hidden></p>
+            </div>
+          </div>
+          <div class="campo">
+            <label for="e-direccion">Dirección de entrega</label>
+            <input id="e-direccion" name="direccion" type="text" autocomplete="street-address" maxlength="200" aria-describedby="ayuda-direccion error-direccion">
+            <small class="campo__ayuda" id="ayuda-direccion">Calle, número y planta. Repartimos en el centro de Vigo.</small>
+            <p class="campo__error" id="error-direccion" hidden></p>
+          </div>
+          <div class="pedido__pareja">
+            <div class="campo">
+              <label for="e-contacto">Persona de contacto</label>
+              <input id="e-contacto" name="contacto" type="text" autocomplete="name" autocapitalize="words" maxlength="80" aria-describedby="error-contacto">
+              <p class="campo__error" id="error-contacto" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="e-telefono">Teléfono</label>
+              <input id="e-telefono" name="telefono" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-describedby="error-telefono">
+              <p class="campo__error" id="error-telefono" hidden></p>
+            </div>
+          </div>
+          <div class="campo">
+            <label for="e-email">Correo <span class="campo__opcional">(si quieres)</span></label>
+            <input id="e-email" name="email" type="email" autocomplete="email" maxlength="120" aria-describedby="error-email">
+            <p class="campo__error" id="error-email" hidden></p>
+          </div>
+          <div class="campo">
+            <label for="e-notas">Notas <span class="campo__opcional">(si quieres)</span></label>
+            <textarea id="e-notas" name="notas" maxlength="300" rows="3" placeholder="Alergias, intolerancias, por dónde entrar…"></textarea>
+          </div>
+
+          <div class="campo pedido__casillas">
+            <label class="opcion opcion--casilla">
+              <input id="e-prueba" name="prueba" type="checkbox" value="si" checked>
+              <span>Queremos empezar con la bandeja de prueba gratis</span>
+            </label>
+            <label class="opcion opcion--casilla">
+              <input id="e-rgpd" name="rgpd" type="checkbox" value="si" aria-describedby="error-rgpd">
+              <span>He leído y acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad<span class="visualmente-oculto"> (se abre en otra pestaña)</span></a>.</span>
+            </label>
+            <p class="campo__error" id="error-rgpd" hidden></p>
+          </div>
+
+          <div class="aviso pedido__aviso" role="alert" tabindex="-1" hidden>
+            <p class="pedido__aviso-texto"></p>
+          </div>
+          <button class="btn btn--tinta pedido__enviar" type="submit">Solicitar Desayunos 1874</button>
+          <p class="pedido__legal">Sin compromiso: no preparamos nada hasta confirmarlo contigo por teléfono.</p>
+        </div>
+      </form>
+
+      <article class="gracias" hidden aria-labelledby="gracias-titulo">
+        <div class="gracias__sello sello" aria-hidden="true">Desayunos<br>1874</div>
+        <p class="mono gracias__etiqueta">Solicitud recibida</p>
+        <h3 class="gracias__titulo" id="gracias-titulo" tabindex="-1"></h3>
+        <p class="gracias__codigo"></p>
+        <p class="gracias__texto">Te llamamos en menos de 24 h laborables para confirmar.</p>
+        <p class="gracias__demo" hidden>(modo demo)</p>
+        <p class="gracias__acciones"><a class="btn btn--wa gracias__wa" href="#" target="_blank" rel="noopener">Escribirnos por WhatsApp<span class="visualmente-oculto"> (se abre en otra pestaña)</span></a></p>
+      </article>
+    </section>
+
+    <!-- Preguntas -->
+    <section class="preguntas contenedor" aria-labelledby="preguntas-titulo">
+      <h2 id="preguntas-titulo">Lo que suelen <i>preguntarnos</i>.</h2>
+      <dl class="preguntas__lista">
+        <div class="pregunta">
+          <dt>¿Hasta dónde repartís?</dt>
+          <dd>Al centro de Vigo, con nuestro reparto y antes de las 9:00.</dd>
+        </div>
+        <div class="pregunta">
+          <dt>¿Hay un mínimo?</dt>
+          <dd>Sí: <span class="preguntas__minimo">8 personas</span> por entrega.</dd>
+        </div>
+        <div class="pregunta">
+          <dt>¿Y las alergias o intolerancias?</dt>
+          <dd>Indícalas en las notas del pedido y lo hablamos al confirmarlo.</dd>
+        </div>
+        <div class="pregunta">
+          <dt>¿Cómo se paga?</dt>
+          <dd>Con una factura al mes a nombre de la empresa, con su CIF.</dd>
+        </div>
+      </dl>
     </section>
   </main>
 </body>

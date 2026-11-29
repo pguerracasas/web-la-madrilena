@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Encargos · La Madrileña</title>
   <meta name="description" content="Reserva la carta del finde y tus encargos de La Madrileña y recógelos en Churruca o Rosalía de Castro.">
   <meta name="theme-color" content="#f6efe4">
@@ -11,14 +11,102 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/encargos.css">
   <script type="module" src="js/paginas/encargos.js"></script>
 </head>
 <body>
   <main id="contenido">
-    <section class="intro contenedor">
-      <p class="mono">La carta del finde · Encargos</p>
+    <section class="intro encargos__intro contenedor">
+      <p class="mono encargos__ventana">La carta del finde · Encargos</p>
       <h1>Llena tu <i>bandeja</i>.<br> Nosotros la horneamos.</h1>
     </section>
+
+    <section class="escaparate" id="carta" aria-labelledby="escaparate-titulo">
+      <h2 id="escaparate-titulo" class="visualmente-oculto" tabindex="-1">La vitrina</h2>
+      <div class="filtros" role="group" aria-label="Qué quieres ver"></div>
+      <div class="contenedor"><p class="encargos__aviso aviso" role="status" hidden></p></div>
+      <ul class="escaparate__lista" aria-labelledby="escaparate-titulo"></ul>
+      <p class="escaparate__pista mono contenedor" aria-hidden="true">Desliza para ver más <span>→</span></p>
+    </section>
+
+    <section class="como contenedor" aria-labelledby="como-titulo">
+      <h2 id="como-titulo">Así de <i>fácil</i>.</h2>
+      <ol class="como__pasos">
+        <li><span class="como__num" aria-hidden="true">1</span><p><b>Toca «+»</b> en lo que quieras. Se va a tu bandeja, abajo.</p></li>
+        <li><span class="como__num" aria-hidden="true">2</span><p><b>Toca «Reservar»</b> y dinos tu nombre, tu móvil, la tienda y el día.</p></li>
+        <li><span class="como__num" aria-hidden="true">3</span><p><b>Se abre WhatsApp</b> con el pedido ya escrito. Lo envías y te lo confirmamos.</p></li>
+      </ol>
+      <p class="como__regla">Encarga con 48 horas de antelación. Te lo guardamos hasta las 13:00 del día de recogida; después sale a la vitrina.</p>
+    </section>
   </main>
+
+  <button class="bandeja" type="button" hidden aria-haspopup="dialog" aria-controls="hoja-bandeja">
+    <span class="bandeja__minis" aria-hidden="true"></span>
+    <span class="bandeja__texto">
+      <span class="bandeja__titulo">Tu bandeja · <span class="bandeja__cuenta">0</span></span>
+      <span class="bandeja__detalle"></span>
+    </span>
+    <span class="bandeja__reservar">Reservar</span>
+  </button>
+
+  <dialog class="hoja" id="hoja-bandeja" role="dialog" aria-modal="true" aria-labelledby="hoja-titulo">
+    <div class="hoja__cabeza">
+      <h2 id="hoja-titulo" tabindex="-1">Tu bandeja</h2>
+      <button class="hoja__cerrar" type="button">Cerrar</button>
+    </div>
+
+    <div class="hoja__pedido">
+      <ul class="hoja__lineas" aria-label="Lo que llevas"></ul>
+      <p class="hoja__total"><span>Total</span> <b></b></p>
+    </div>
+
+    <div class="hoja__vacia" hidden>
+      <p>Tu bandeja está vacía. Toca «+» en lo que te apetezca.</p>
+      <button class="btn btn--sec hoja__seguir" type="button">Seguir mirando</button>
+    </div>
+
+    <form id="form-encargo" class="hoja__form" novalidate>
+      <h3 class="hoja__sub">Tus datos</h3>
+      <div class="campo">
+        <label for="f-nombre">Nombre</label>
+        <input id="f-nombre" name="nombre" type="text" autocomplete="name" maxlength="80" aria-describedby="error-nombre">
+        <p class="campo__error" id="error-nombre" hidden></p>
+      </div>
+      <div class="campo">
+        <label for="f-movil">Móvil</label>
+        <input id="f-movil" name="movil" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-describedby="ayuda-movil error-movil">
+        <small class="campo__ayuda" id="ayuda-movil">Por aquí te confirmamos el encargo.</small>
+        <p class="campo__error" id="error-movil" hidden></p>
+      </div>
+      <fieldset class="campo hoja__tiendas" aria-describedby="error-tienda">
+        <legend class="campo__etiqueta">Tienda de recogida</legend>
+        <div class="hoja__opciones"></div>
+        <p class="campo__error" id="error-tienda" hidden></p>
+      </fieldset>
+      <div class="campo">
+        <label for="f-fecha">Día de recogida</label>
+        <input id="f-fecha" name="fecha" type="date" aria-describedby="ayuda-fecha error-fecha">
+        <small class="campo__ayuda" id="ayuda-fecha"></small>
+        <p class="campo__error" id="error-fecha" hidden></p>
+      </div>
+      <div class="campo">
+        <label for="f-notas">Notas <span class="campo__opcional">(si quieres)</span></label>
+        <textarea id="f-notas" name="notas" maxlength="300" rows="3" placeholder="Mensaje en la tarta, alergias…" aria-describedby="error-notas"></textarea>
+        <p class="campo__error" id="error-notas" hidden></p>
+      </div>
+
+      <p class="hoja__regla">Te lo guardamos hasta las 13:00 del día de recogida; después sale a la vitrina.</p>
+      <p class="hoja__senal" hidden></p>
+      <p class="hoja__aviso" role="alert"></p>
+      <button class="btn btn--wa hoja__enviar" type="submit">Reservar por WhatsApp</button>
+      <p class="hoja__ayuda">Se abrirá WhatsApp con tu pedido ya escrito: solo tienes que darle a enviar.</p>
+    </form>
+
+    <div class="hoja__hecho" hidden>
+      <p class="hoja__hecho-titulo">Abriendo WhatsApp…</p>
+      <p class="hoja__hecho-texto"></p>
+      <a class="btn btn--wa hoja__hecho-wa" href="#">Abrir WhatsApp</a>
+    </div>
+  </dialog>
 </body>
 </html>

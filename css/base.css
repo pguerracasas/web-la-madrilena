@@ -370,6 +370,7 @@ a:hover { color: var(--rojo); }
   .hoja.abierta, .hoja[open] { transform: translateY(105%); }
 }
 dialog.hoja::backdrop { background: rgba(31, 23, 18, .45); }
+dialog.hoja { top: auto; } /* el diálogo modal del navegador se ancla arriba: la hoja va abajo */
 @media (min-width: 761px) {
   .hoja { left: 50%; right: auto; width: min(38rem, 100vw); translate: -50% 0; }
 }

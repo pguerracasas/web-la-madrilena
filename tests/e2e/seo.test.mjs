@@ -54,11 +54,12 @@ test("cada página tiene Open Graph, Twitter, icono y color del navegador", () =
   }
 });
 
-test("solo pago-ok, pago-cancelado y la 404 piden no salir en los buscadores", () => {
+test("en la versión de prueba ninguna página sale en los buscadores; al lanzar, solo pago-ok, pago-cancelado y la 404", async () => {
+  const { CONFIG } = await import("../../js/config.js");
   for (const p of PAGINAS) {
     const robots = meta(p, "name", "robots");
-    if (SIN_INDEXAR.has(p)) assert.equal(robots, "noindex", `${p}: falta noindex`);
-    else assert.equal(robots, undefined, `${p}: no debería llevar robots`);
+    if (CONFIG.pruebas || SIN_INDEXAR.has(p)) assert.equal(robots, "noindex", `${p}: falta noindex`);
+    else assert.equal(robots, undefined, `${p}: no debería llevar robots (quita el noindex de la versión de prueba)`);
   }
 });
 

@@ -18,6 +18,9 @@ const copiaHorario = () => JSON.parse(JSON.stringify(horarioProvisional));
 
 export const CONFIG = {
   marca: "La Madrileña",
+  // QUITAR AL LANZAR: true muestra la franja "Versión de prueba". Al ponerlo en false,
+  // quita también <meta name="robots" content="noindex"> de las páginas públicas.
+  pruebas: true,
   // PENDIENTE: poner el número real (formato internacional, sin "+").
   whatsapp: "34600000000",
   // URL de la Web App de Apps Script. Vacía = modo demo. Los tests la inyectan con window.__API__.

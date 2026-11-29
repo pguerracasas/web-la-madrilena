@@ -138,11 +138,21 @@ export function montarMarco(paginaActual = "", { transparente = false } = {}) {
     body.insertAdjacentHTML("afterbegin", '<a class="saltar" href="#contenido">Saltar al contenido</a>');
   }
 
+  document.querySelector(".franja-pruebas")?.remove();
+  if (CONFIG.pruebas) {
+    document.querySelector(".saltar").insertAdjacentHTML("afterend",
+      '<div class="franja-pruebas" role="note">Versión de prueba · Aún no se guarda ningún encargo</div>');
+    const franja = document.querySelector(".franja-pruebas");
+    const medir = () => document.documentElement.style.setProperty("--alto-franja", `${franja.offsetHeight}px`);
+    medir();
+    if (typeof ResizeObserver === "function") new ResizeObserver(medir).observe(franja);
+  }
+
   document.querySelector("header.cabecera")?.remove();
   const cabecera = document.createElement("header");
   cabecera.className = `cabecera${transparente ? " cabecera--transparente" : ""}`;
   cabecera.innerHTML = htmlCabecera(paginaActual, transparente);
-  document.querySelector(".saltar").after(cabecera);
+  (document.querySelector(".franja-pruebas") || document.querySelector(".saltar")).after(cabecera);
   conectarMenu(cabecera);
 
   document.querySelector("footer.pie")?.remove();

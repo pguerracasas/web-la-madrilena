@@ -749,3 +749,16 @@ dialog.hoja { top: auto; } /* el diálogo modal del navegador se ancla arriba: l
 .importe { white-space: nowrap; }
 
 .acciones { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 2rem; }
+
+/* Franja de la versión de prueba (CONFIG.pruebas). Quitar al lanzar. */
+.franja-pruebas {
+  background: var(--tinta);
+  color: var(--crema);
+  font: 500 .8rem/1.4 "DM Mono", ui-monospace, monospace;
+  letter-spacing: .04em;
+  text-align: center;
+  padding: .55rem 1rem;
+}
+/* La cabecera transparente (inicio) queda debajo de la franja, no encima. */
+/* body es flex: una cabecera absoluta no toma su posición estática; se coloca con la altura medida. */
+.franja-pruebas ~ .cabecera--transparente { top: var(--alto-franja, 0px); }

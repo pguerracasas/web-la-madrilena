@@ -29,7 +29,7 @@ Web de la panadería y pastelería **La Madrileña**: inicio con la carta del fi
 | `tools/optimizar-imagenes.py` | Prepara las fotos (necesita Python 3 y Pillow) |
 | `tests/unit/`, `tests/e2e/` | Pruebas unitarias y de navegador |
 | `docs/` | Manual del despacho, especificación y plan |
-| `mockups/` | Maquetas de dirección visual y capturas finales (`mockups/final/`) |
+| `mockups/` | Maquetas de dirección visual y capturas finales (`mockups/final/`). Llevan `noindex`, y `robots.txt` las aparta de los buscadores cuando la web está en la raíz de un dominio propio |
 
 ## Probar en local
 
@@ -61,7 +61,7 @@ Entre otras cosas comprueban: la hora de Madrid en cualquier zona horaria, las r
 4. En unos minutos la web está en `https://USUARIO.github.io/REPOSITORIO/`.
 5. **Dominio propio:** en la misma pantalla, escribe el dominio en *Custom domain* y guarda. En el proveedor del dominio crea un registro `CNAME` de `www` a `USUARIO.github.io` (y, para el dominio sin `www`, los registros `A` que indica GitHub). Cuando el certificado esté listo, marca **Enforce HTTPS**.
 6. Con el dominio ya conocido:
-   - pon la dirección en la propiedad `SITE_URL` de Apps Script (ver abajo);
+   - pon la dirección en la propiedad `SITE_URL` de Apps Script (ver abajo). Sin dominio propio, la dirección lleva el repositorio: `https://USUARIO.github.io/REPOSITORIO`;
    - cambia `og:image` de todas las páginas y `image`/`logo` del JSON-LD de `index.html` por direcciones completas (`https://DOMINIO/images/…`);
    - añade al JSON-LD de `index.html` la `url` de la web (`https://DOMINIO/`) y el `telephone` de cada tienda;
    - para el `logo` del JSON-LD usa un **PNG o JPG** (Google no usa SVG), por ejemplo `https://DOMINIO/images/logo-rojo.png`, o el logo definitivo cuando llegue;

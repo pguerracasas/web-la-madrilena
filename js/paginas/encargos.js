@@ -4,13 +4,14 @@
 // Si hay señal (o se elige pagar ahora), pasa antes por Stripe; los textos y lm-pago salen de lib/pago.js.
 import { CONFIG } from "../config.js";
 import { esc, eur, htmlImportes, montarMarco, activarApariciones, estampar, imagen, rutaFoto } from "../lib/dom.js";
-import { cargarDatos, enviar, consultar } from "../lib/datos.js";
+import { cargarDatos, enviar } from "../lib/datos.js";
 import {
   calcularTotal, evaluarSenal, fechaMinima, ventanaCarta, codigoPedido, mensajeWhatsApp, normalizarMovil,
-  fechaLarga, horasAntelacion,
+  fechaLarga, horasAntelacion, findePieza, sumarDias,
 } from "../lib/pedido.js";
 import {
   textoSenal, textoResto, textoPagarAhora, modoPago, etiquetaBoton, ayudaBoton, crearPago, guardarPago,
+  cobroValido, importeCobro,
 } from "../lib/pago.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -35,8 +36,7 @@ const estado = {
   filtroElegido: false, // la persona ha tocado un filtro: no se le cambia solo
   enviando: false,      // hay una petición a la hoja en curso
   traspaso: false,      // ya se ha mandado a WhatsApp; se libera al volver o al reabrir la hoja
-  pagoPrevio: new Map(), // móvil (9 cifras) → true/false, según la API (`cliente`)
-  consultando: new Map(), // móvil → promesa de la consulta en curso
+  pagoPrevio: new Set(),  // móviles (9 cifras) a los que el servidor ya pidió señal por pago_previo en esta visita
   senalServidor: null,    // {codigo, movil, total, senal}: la señal que impuso el servidor a esta bandeja
 };
 
@@ -64,9 +64,18 @@ const unidadesPieza = () => Number(pieza()?.unidades) || 0;
 /** Lo que queda de la pieza de la semana, o null si no se sabe. */
 const quedanPieza = () => (typeof estado.datos.quedan === "number" ? Math.max(0, estado.datos.quedan) : null);
 
+/**
+ * ¿El día elegido en la hoja es el sábado o el domingo de la carta? Solo entonces cuentan las unidades
+ * de la pieza de la semana; para otros días no tiene tope (como en el servidor).
+ */
+function diaDeLaPieza() {
+  const f = $("#f-fecha")?.value;
+  return !!f && findePieza(new Date(), estado.datos.ajustes).includes(f);
+}
+
 /** Lo máximo que se puede poner de un producto en la bandeja. */
 function tope(id) {
-  const q = esPieza(id) ? quedanPieza() : null;
+  const q = esPieza(id) && diaDeLaPieza() ? quedanPieza() : null;
   return q === null ? MAX_LINEA : Math.min(MAX_LINEA, q);
 }
 
@@ -320,11 +329,6 @@ function pintarBandeja() {
 
 // ---------- Hoja ----------
 
-function sumarDias(iso, n) {
-  const [a, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
-}
-
 function limitesFecha() {
   const min = fechaMinima(new Date(), estado.datos.ajustes);
   return { min, max: sumarDias(min, 90) };
@@ -380,8 +384,8 @@ function pintarLineas() {
 
 // ---------- Señal y forma de pago ----------
 
-/** Lo que dijo la API del móvil; sin respuesta (o con fallo) se supone que no (el servidor lo vuelve a mirar). */
-const pagoPrevioDe = (movil) => estado.pagoPrevio.get(normalizarMovil(movil)) === true;
+/** La web no pregunta por el móvil: solo recuerda si el servidor ya pidió señal por pago_previo (él lo vuelve a mirar). */
+const pagoPrevioDe = (movil) => estado.pagoPrevio.has(normalizarMovil(movil));
 
 function senalLocal(fecha = $("#f-fecha").value, movil = $("#f-movil").value, lineas = estado.bandeja.lineas) {
   const local = evaluarSenal({ lineas, fecha, movil }, estado.datos.catalogo, estado.datos.ajustes, pagoPrevioDe(movil));
@@ -401,7 +405,7 @@ function senalLocal(fecha = $("#f-fecha").value, movil = $("#f-movil").value, li
 function recordarSenalServidor(pedido, datos, senal) {
   if (senal?.obligatoria !== true) return;
   estado.senalServidor = { codigo: datos.codigo, movil: pedido.movil, total: datos.total, senal };
-  if (Array.isArray(senal.motivos) && senal.motivos.includes("pago_previo")) estado.pagoPrevio.set(pedido.movil, true);
+  if (Array.isArray(senal.motivos) && senal.motivos.includes("pago_previo")) estado.pagoPrevio.add(pedido.movil);
 }
 
 const modoActual = () => modoPago(senalLocal(), $('input[name="pago"]:checked')?.value);
@@ -433,19 +437,23 @@ function pintarPago() {
   actualizarBoton();
 }
 
-/** Al salir del móvil: pregunta a la API si ese móvil tiene que pagar señal (4 s como mucho, sin bloquear nada). */
-function consultarCliente() {
-  const movil = normalizarMovil($("#f-movil").value);
-  pintarPago();
-  if (!movil || !CONFIG.api || estado.pagoPrevio.has(movil) || estado.consultando.has(movil)) return;
-  const promesa = consultar(CONFIG.api, { accion: "cliente", movil }, { timeoutMs: 4000 })
-    .then((r) => { if (r?.ok === true) estado.pagoPrevio.set(movil, r.pagoPrevio === true); })
-    .catch(() => { /* sin respuesta: se vuelve a preguntar la próxima vez */ })
-    .finally(() => {
-      estado.consultando.delete(movil);
-      if (normalizarMovil($("#f-movil").value) === movil) pintarPago();
-    });
-  estado.consultando.set(movil, promesa);
+/**
+ * Al cambiar el día: la pieza de la semana solo tiene tope para el sábado y el domingo de la carta.
+ * Si la bandeja pasa de lo que queda para esos días, se ajusta y se avisa.
+ */
+function alCambiarFecha() {
+  const { pieza: ajustada } = depurarBandeja();
+  pintarLineas();
+  if (pieza()) actualizarFicha(pieza().id);
+  pintarBandeja();
+  if (!ajustada) return;
+  const nombre = producto(pieza()?.id)?.nombre ?? "la pieza de la semana";
+  const q = quedanPieza();
+  const vacia = !estado.bandeja.lineas.length;
+  avisoHoja(q
+    ? `Para ese día solo quedan ${q} de ${nombre}: hemos ajustado tu bandeja.`
+    : `${nombre} está agotada para el sábado y el domingo de la carta: la hemos quitado de tu bandeja. Para otro día sí puedes encargarla.`,
+  { foco: vacia });
 }
 
 function cambiarLinea(id, accion) {
@@ -609,15 +617,9 @@ function mandar(pedido) {
   return enviar(CONFIG.api, "encargo", pedido, { timeoutMs: 5000 });
 }
 
-/** Si la consulta del móvil sigue en marcha, se espera un poco (1,5 s como mucho) antes de enviar. */
-function esperarConsulta(movil) {
-  const p = estado.consultando.get(movil);
-  return p ? Promise.race([p, new Promise((r) => setTimeout(r, 1500))]) : null;
-}
-
 /**
  * Valida el formulario, registra el encargo en la hoja (5 s como máximo) y actúa según la respuesta.
- * Si el código ya lo usa otra persona, genera otro y reintenta una sola vez.
+ * Si el código ya está en uso, genera otro y reintenta (dos veces como mucho).
  * Devuelve la respuesta del servidor (o {ok:false, error:"timeout"|"red"} si no la hubo).
  */
 export async function enviarEncargo(form = $("#form-encargo")) {
@@ -635,19 +637,6 @@ export async function enviarEncargo(form = $("#form-encargo")) {
   estado.enviando = true;
   ponerEnviando(true);
   bloquearHoja(true);
-  const modoVisto = modoActual();
-  const espera = esperarConsulta(pedido.movil);
-  if (espera) {
-    await espera;
-    // La API acaba de decir que este móvil paga señal: se enseña antes de mandar nada.
-    if (modoVisto !== "senal" && modoActual() === "senal") {
-      bloquearHoja(false);
-      estado.enviando = false;
-      ponerEnviando(false);
-      avisoHoja(`Este encargo necesita una señal. Revisa el importe y vuelve a pulsar «${etiquetaBoton("senal")}».`, { foco: true });
-      return { ok: false, error: "senal", local: true };
-    }
-  }
   const modo = modoActual();
   pedido.pagarAhora = modo === "entero";
   // Un envío anterior quedó sin confirmar y el pedido ha cambiado: código nuevo.
@@ -660,7 +649,7 @@ export async function enviarEncargo(form = $("#form-encargo")) {
   let resp;
   try {
     resp = await mandar(pedido);
-    if (resp?.ok === false && resp.error === "codigo_en_uso") {
+    for (let i = 0; i < 2 && resp?.ok === false && resp.error === "codigo_en_uso"; i++) {
       nuevoCodigo();
       pedido.codigo = estado.bandeja.codigo;
       resp = await mandar(pedido);
@@ -758,20 +747,29 @@ function almacenSesion() {
 }
 
 /**
+ * Lo que cobra el servidor (`cobro: {importe, tipo}`). Nunca sale de lo elegido en la web («Pagar ahora»):
+ * si una respuesta no lo trae, la señal si el servidor dijo que era obligatoria y, si no, el total.
+ */
+function cobroDe(resp, { total, senal }) {
+  const c = cobroValido(resp.cobro);
+  if (c) return c;
+  const conSenal = senal?.obligatoria === true;
+  return { tipo: conSenal ? "senal" : "total", importe: importeCobro(conSenal ? senal.importe : total) };
+}
+
+/**
  * Respuestas de pago (Stripe). Devuelve true si navega, false si se queda, o null si no hay nada de pago
  * y se sigue con WhatsApp como siempre.
  */
 function trasPago(resp, pedido, modo, datos, senal) {
-  const entero = pedido.pagarAhora === true;
-  const pago = crearPago(datos, { entero, senal });
+  const cobro = cobroDe(resp, { total: datos.total, senal });
+  const pago = crearPago(datos, { cobro });
 
   if (resp.pagado === true) {
-    // Duplicado de un encargo ya pagado. Lo pagado lo dice la fila: la señal si era obligatoria; si no, el total
-    // (sin señal solo se cobra cuando se pidió pagar ahora), aunque esta vez se haya elegido otra cosa.
-    const pagadoYa = crearPago(datos, { entero: senal?.obligatoria !== true, senal });
+    // Duplicado de un encargo ya pagado: el mensaje dice lo que se cobró (señal o total), según el servidor.
     vaciarBandeja();
     pintarBandeja();
-    irAWhatsApp(pagadoYa.mensaje, true, datos.codigo);
+    irAWhatsApp(pago.mensaje, true, datos.codigo);
     return true;
   }
 
@@ -810,6 +808,7 @@ function trasPago(resp, pedido, modo, datos, senal) {
 
   if (resp.pagoError === true || resp.pagoUrl !== undefined) { // pagoUrl inválida: como si Stripe fallase
     // El encargo está guardado aunque Stripe haya fallado: la tienda se encarga de la señal.
+    const entero = cobro.tipo === "total";
     const conSenal = !entero || senal?.obligatoria === true;
     vaciarBandeja();
     pintarBandeja();
@@ -854,7 +853,7 @@ async function trasRespuesta(resp, pedido, modo = "whatsapp") {
   }
 
   switch (resp.error) {
-    case "codigo_en_uso": // ya se reintentó una vez con otro código
+    case "codigo_en_uso": // ya se reintentó dos veces con otro código
       nuevoCodigo();
       avisoHoja("No hemos podido guardar tu encargo. Vuelve a intentarlo en un momento.", { foco: true });
       return false;
@@ -962,9 +961,8 @@ function conectar() {
     const b = e.target.closest("button[data-accion]");
     if (b && !b.disabled) cambiarLinea(b.closest(".linea").dataset.id, b.dataset.accion);
   });
-  $("#f-fecha").addEventListener("change", pintarPago);
-  $("#f-movil").addEventListener("change", consultarCliente);
-  $("#f-movil").addEventListener("blur", consultarCliente);
+  $("#f-fecha").addEventListener("change", alCambiarFecha);
+  $("#f-movil").addEventListener("change", pintarPago);
   $(".pago-eleccion").addEventListener("change", actualizarBoton);
 
   const form = $("#form-encargo");

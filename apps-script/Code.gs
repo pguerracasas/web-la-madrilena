@@ -10,7 +10,7 @@ var HOJAS_ = {
   Especialidades: ["nombre", "descripcion"],
   Socios: ["fecha_alta", "numero", "nombre", "movil", "cp", "cumple", "tienda", "pasaporte", "rgpd", "comunicaciones", "sellos", "notas"],
   Encargos: ["recibido", "codigo", "nombre", "movil", "tienda", "fecha", "lineas_json", "detalle", "total", "senal_obligatoria",
-    "senal_importe", "pago_estado", "stripe_session", "estado", "recordatorio", "notas"],
+    "senal_importe", "pago_estado", "pago_tipo", "importe_cobrado", "stripe_session", "estado", "recordatorio", "notas"],
   Empresas: ["recibido", "codigo", "empresa", "cif", "direccion", "contacto", "telefono", "email", "formato", "personas",
     "frecuencia", "fecha", "importe", "prueba", "rgpd", "estado", "notas"],
   PagoPrevio: ["movil", "motivo", "fecha", "activo"]
@@ -47,10 +47,6 @@ function doGet(e) {
   return responder_(function () {
     var p = (e && e.parameter) || {};
     if (p.accion === "datos") return datos_();
-    if (p.accion === "cliente") {
-      var movil = normalizarMovil_(p.movil);
-      return { ok: true, pagoPrevio: !!movil && tienePagoPrevio_(movil) };
-    }
     if (p.accion === "verificar") return verificar_(texto_(p.session_id));
     return { ok: false, error: "accion" };
   });
@@ -119,12 +115,12 @@ function verificar_(id) {
   if (!esSesion_(id)) return { ok: false, error: "no_encontrado" };
   var f = encargos_(tabla_("Encargos")).filter(function (x) { return x.stripe_session === id; })[0];
   if (!f) return { ok: false, error: "no_encontrado" };
-  if (f.pago_estado === "pagado") return { ok: true, pagado: true, codigo: f.codigo };
+  if (f.pago_estado === "pagado") return { ok: true, pagado: true, codigo: f.codigo, cobro: cobroDe_(f) };
   var s = verificarSesion_(id);
   if (!s) return { ok: false, error: "stripe" };
   if (s.codigo !== f.codigo) return { ok: false, error: "no_coincide" };
-  if (s.pagado) ponerEncargo_(f.codigo, normalizarMovil_(f.movil), "pago_estado", "pagado");
-  return { ok: true, pagado: s.pagado, codigo: f.codigo };
+  if (s.pagado) ponerEncargo_(f.codigo, normalizarMovil_(f.movil), "pago_estado", "pagado", undefined, f._fila);
+  return { ok: true, pagado: s.pagado, codigo: f.codigo, cobro: cobroDe_(f) };
 }
 
 // ───────────────────────── Altas ─────────────────────────
@@ -206,7 +202,7 @@ function encargo_(d) {
       Object.keys(res.fila).forEach(function (k) { fila[k] = res.fila[k]; });
       fila.senal_obligatoria = res.fila.senal_obligatoria ? "si" : "no";
       if (fila.pago_estado === "pendiente") fila.stripe_session = res.marca = marcaCreando_();
-      var numFila = anadir_(t, fila);
+      var numFila = res.numFila = anadir_(t, fila);
       var col = t.cab.indexOf("recordatorio");
       try {
         if (col !== -1) t.hoja.getRange(numFila, col + 1).setFormula(formulaRecordatorio_(res.fila, texto_(d.nombre)));
@@ -214,8 +210,6 @@ function encargo_(d) {
         console.error("No se pudo poner el recordatorio de " + res.fila.codigo + ": " + err); // el pedido ya está guardado
       }
       res.aviso = ajustes.email_avisos;
-    } else if (res.error === "duplicado") {
-      res.existente = filas.filter(function (f) { return f.codigo === res.codigo && normalizarMovil_(f.movil) === movil; })[0];
     }
     return res;
   });
@@ -227,14 +221,26 @@ function encargo_(d) {
     if (r.quedan !== undefined) mal.quedan = r.quedan;
     return mal;
   }
-  avisarEncargo_(r.aviso, r.fila);
   var out = { ok: true, codigo: r.fila.codigo, total: r.total, senal: r.senal, quedan: r.quedan };
   if (r.fila.pago_estado === "pendiente") {
-    var entero = esVerdadero_(d.pagarAhora);
-    var s = cobrar_(r.fila.codigo, movil, entero ? r.total : r.senal.importe, entero, r.marca);
+    // Lo que se cobra (pago_tipo e importe_cobrado) ya está guardado en la fila: un reenvío cobra lo mismo.
+    out.cobro = cobroDe_(r.fila);
+    var s = cobrar_(r.fila.codigo, movil, out.cobro.importe, out.cobro.tipo === "total", r.marca, r.numFila);
     if (s) out.pagoUrl = s.url; else out.pagoError = true;
   }
+  avisarEncargo_(r.aviso, r.fila, out); // el correo va después de Stripe: no retrasa el pago
   return out;
+}
+
+// {importe, tipo} de lo que se cobra con tarjeta en un encargo: lo guardado en la fila (pago_tipo e importe_cobrado)
+// o, en filas de antes de esas columnas, la señal si era obligatoria y si no el total.
+function cobroDe_(f) {
+  var tipo = texto_(f.pago_tipo).toLowerCase();
+  var importe = numero_(f.importe_cobrado, 0);
+  if ((tipo === "senal" || tipo === "total") && importe > 0) return { importe: round2_(importe), tipo: tipo };
+  var conSenal = esVerdadero_(f.senal_obligatoria);
+  var bruto = numero_(conSenal ? f.senal_importe : f.total, 0);
+  return { importe: bruto > 0 ? importeCobro_(bruto) : 0, tipo: conSenal ? "senal" : "total" };
 }
 
 // El mismo pedido enviado otra vez (doble toque, o vuelta atrás desde Stripe): no se crea otra fila.
@@ -244,11 +250,12 @@ function encargoDuplicado_(r, movil) {
   var f = r.existente;
   if (!f) return out;
   if (f.estado === "cancelado") return { ok: false, error: "cancelado" };
-  if (f.pago_estado === "pagado") { // ya pagado: la web manda el mensaje con la señal (o el total) pagada
+  if (f.pago_estado !== "pagado" && f.pago_estado !== "pendiente") return out;
+  out.cobro = cobroDe_(f);
+  if (f.pago_estado === "pagado") { // ya pagado: la web manda el mensaje con lo que se cobró (señal o total)
     out.pagado = true;
     return out;
   }
-  if (f.pago_estado !== "pendiente") return out;
   var ses = f.stripe_session;
   if (enCreacion_(ses)) {
     out.pagoPendiente = true;
@@ -262,7 +269,7 @@ function encargoDuplicado_(r, movil) {
     }
     if (s.codigo === f.codigo) {
       if (s.pagado) {
-        ponerEncargo_(f.codigo, movil, "pago_estado", "pagado");
+        ponerEncargo_(f.codigo, movil, "pago_estado", "pagado", undefined, f._fila);
         out.pagado = true;
         return out;
       }
@@ -277,26 +284,26 @@ function encargoDuplicado_(r, movil) {
     }
   }
   var marca = marcaCreando_();
-  if (!ponerEncargo_(f.codigo, movil, "stripe_session", marca, ses)) { // otro envío se ha adelantado
+  if (!ponerEncargo_(f.codigo, movil, "stripe_session", marca, ses, f._fila)) { // otro envío se ha adelantado
     out.pagoPendiente = true;
     return out;
   }
-  // El importe sale de la fila guardada: la señal si era obligatoria; si no, el total (se pidió pagar ahora).
-  var conSenal = esVerdadero_(f.senal_obligatoria);
-  var nueva = cobrar_(f.codigo, movil, conSenal ? Number(f.senal_importe) : Number(f.total), !conSenal, marca);
+  // El importe y el tipo salen de la fila guardada (pago_tipo e importe_cobrado), no de lo que se pida ahora.
+  var nueva = cobrar_(f.codigo, movil, out.cobro.importe, out.cobro.tipo === "total", marca, f._fila);
   if (nueva) out.pagoUrl = nueva.url; else out.pagoError = true;
   return out;
 }
 
 // Crea la sesión y cambia la marca por su id (o la borra si Stripe falla). Sin id guardado no se manda a pagar.
-function cobrar_(codigo, movil, importe, entero, marca) {
+// `fila` es el número de fila donde estaba el encargo: se mira primero ahí, sin leer toda la pestaña.
+function cobrar_(codigo, movil, importe, entero, marca, fila) {
   importe = Number(importe);
   var s = importe > 0
     ? crearSesionStripe_(codigo, Math.max(importe, 0.5), (entero ? "Encargo " : "Señal encargo ") + codigo) // mínimo de Stripe
     : null;
   var guardado = false;
   try {
-    guardado = ponerEncargo_(codigo, movil, "stripe_session", s ? s.id : "", marca);
+    guardado = ponerEncargo_(codigo, movil, "stripe_session", s ? s.id : "", marca, fila);
   } catch (err) {
     console.error("No se pudo guardar la sesión de Stripe de " + codigo + ": " + err);
   }
@@ -331,9 +338,17 @@ function formulaRecordatorio_(fila, nombre) {
   return "=HYPERLINK(" + trozos.join("&") + ',"Enviar recordatorio")';
 }
 
-function avisarEncargo_(destino, fila) {
+function avisarEncargo_(destino, fila, out) {
   destino = texto_(destino);
   if (!destino) return;
+  var cobro = out && out.cobro;
+  var lineasPago = ["Pago: " + fila.pago_estado];
+  if (cobro) {
+    var resto = cobro.tipo === "total" ? 0 : Math.max(0, round2_(fila.total - cobro.importe));
+    lineasPago.push("Con tarjeta: " + (cobro.tipo === "total" ? "el total, " : "la señal, ") + euros_(cobro.importe) +
+      (out.pagoUrl ? " (aún sin pagar: mira pago_estado en la hoja)" : " (no se pudo abrir el pago)"));
+    lineasPago.push("Al recoger, si lo ha pagado, queda por cobrar: " + euros_(resto));
+  }
   try {
     MailApp.sendEmail(destino, "Nuevo encargo " + fila.codigo, [
       "Código: " + fila.codigo,
@@ -345,10 +360,8 @@ function avisarEncargo_(destino, fila) {
       fila.detalle,
       "",
       "Total: " + euros_(fila.total),
-      "Señal: " + (fila.senal_obligatoria ? euros_(fila.senal_importe) + " (obligatoria)" : "no obligatoria"),
-      "Pago: " + fila.pago_estado,
-      "Notas: " + fila.notas
-    ].join("\n"));
+      "Señal: " + (fila.senal_obligatoria ? euros_(fila.senal_importe) + " (obligatoria)" : "no obligatoria")
+    ].concat(lineasPago, ["Notas: " + fila.notas]).join("\n"));
   } catch (err) {
     console.error("No se pudo enviar el aviso por correo: " + err);
   }
@@ -435,9 +448,9 @@ function revisarPagosPendientes() {
     var s = verificarSesion_(f.stripe_session);
     if (!s || s.codigo !== f.codigo) return;
     var movil = normalizarMovil_(f.movil);
-    if (s.pagado) ponerEncargo_(f.codigo, movil, "pago_estado", "pagado");
+    if (s.pagado) ponerEncargo_(f.codigo, movil, "pago_estado", "pagado", undefined, f._fila);
     // Caducada sin pagar: se deja de consultar, y un nuevo envío del mismo pedido podrá crear otra sesión.
-    else if (s.estado === "expired") ponerEncargo_(f.codigo, movil, "stripe_session", "", f.stripe_session);
+    else if (s.estado === "expired") ponerEncargo_(f.codigo, movil, "stripe_session", "", f.stripe_session, f._fila);
   });
 }
 
@@ -540,27 +553,33 @@ function anadir_(t, obj) {
   return t.hoja.getLastRow();
 }
 
-function poner_(nombre, fila, columna, valor) {
-  var h = hoja_(nombre);
-  var j = cabecera_(h).indexOf(columna);
-  if (j === -1) throw new Error("Falta la columna " + columna + " en la pestaña " + nombre);
-  h.getRange(fila, j + 1).setValue(valor);
-}
-
-// Escribe en la fila del encargo buscándola otra vez por código (y móvil), porque fuera del bloqueo
-// las filas pueden haberse movido. Con `esperado`, solo escribe si la celda sigue valiendo eso.
+// Escribe en la fila del encargo comprobando otra vez su código (y móvil), porque fuera del bloqueo
+// las filas pueden haberse movido. Mira primero la fila `pista` (donde estaba); si ya no es la suya,
+// la busca en toda la pestaña. Con `esperado`, solo escribe si la celda sigue valiendo eso.
 // No se llama dentro de conBloqueo_ (el bloqueo no es reentrante).
-function ponerEncargo_(codigo, movil, columna, valor, esperado) {
+function ponerEncargo_(codigo, movil, columna, valor, esperado, pista) {
+  var esSuya = function (x) {
+    return texto_(x.codigo) === codigo && (!movil || normalizarMovil_(x.movil) === movil);
+  };
   return conBloqueo_(function () {
-    var f = encargos_(tabla_("Encargos")).filter(function (x) {
-      return x.codigo === codigo && (!movil || normalizarMovil_(x.movil) === movil);
-    })[0];
+    var h = hoja_("Encargos");
+    var cab = cabecera_(h);
+    var j = cab.indexOf(columna);
+    if (j === -1) throw new Error("Falta la columna " + columna + " en la pestaña Encargos");
+    var f = null;
+    if (pista > 1 && pista <= h.getLastRow()) {
+      var v = h.getRange(pista, 1, 1, cab.length).getValues()[0];
+      var o = { _fila: pista };
+      cab.forEach(function (c, i) { if (c) o[c] = v[i]; });
+      if (esSuya(o)) f = o;
+    }
+    if (!f) f = tabla_("Encargos").filas.filter(esSuya)[0];
     if (!f) {
       console.error("No se encuentra el encargo " + codigo + " para escribir " + columna);
       return false;
     }
     if (esperado !== undefined && texto_(f[columna]) !== esperado) return false;
-    poner_("Encargos", f._fila, columna, valor);
+    h.getRange(f._fila, j + 1).setValue(valor);
     return true;
   });
 }
@@ -568,6 +587,7 @@ function ponerEncargo_(codigo, movil, columna, valor, esperado) {
 function encargos_(t) {
   t.filas.forEach(function (f) {
     f.codigo = texto_(f.codigo);
+    f.fecha = fechaIso_(f.fecha);
     f.estado = texto_(f.estado).toLowerCase();
     f.pago_estado = texto_(f.pago_estado).toLowerCase();
     f.stripe_session = texto_(f.stripe_session);
@@ -587,7 +607,7 @@ function ajustes_() {
 
 function catalogo_() {
   return tabla_("Catalogo").filas
-    .filter(function (f) { return texto_(f.id) && esVerdadero_(f.activo); })
+    .filter(function (f) { return texto_(f.id) && esVerdadero_(f.activo) && numero_(f.precio, 0) > 0; }) // sin precio no se vende
     .map(function (f) {
       return {
         id: texto_(f.id), nombre: texto_(f.nombre), categoria: texto_(f.categoria), unidad: texto_(f.unidad).toLowerCase(),
@@ -619,7 +639,7 @@ function hornadas_() {
 
 function quedanAhora_(carta, ajustes, filas, ahora) {
   if (!carta.pieza) return null;
-  return quedanPieza_(filas, carta.pieza.id, carta.pieza.unidades, ultimaApertura_(ahora, ajustes));
+  return quedanPieza_(filas, carta.pieza.id, carta.pieza.unidades, findePieza_(ahora, ajustes));
 }
 
 function tienePagoPrevio_(movil) {

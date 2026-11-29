@@ -247,3 +247,19 @@ test("con prefers-reduced-motion no hay transiciones ni animaciones", async () =
     assert.match(r.transicion, /^0s(, 0s)*$/);
   } finally { await cerrar(); }
 });
+
+test("la flecha «Desliza →» da un empujón (dos como mucho) y no se mueve sin fin", async () => {
+  const casos = [["index.html", ".vitrina__pista span"], ["encargos.html", ".escaparate__pista span"]];
+  for (const [pagina, sel] of casos) {
+    const { page, cerrar } = await abrir(pagina, { ancho: 390, reducedMotion: "no-preference" });
+    try {
+      const r = await page.locator(sel).first().evaluate((el) => {
+        const e = getComputedStyle(el);
+        return { nombre: e.animationName, veces: e.animationIterationCount };
+      });
+      assert.equal(r.nombre, "empujar", pagina);
+      assert.notEqual(r.veces, "infinite", pagina);
+      assert.ok(Number(r.veces) <= 2, `${pagina}: ${r.veces}`);
+    } finally { await cerrar(); }
+  }
+});

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CLAVE_PAGO, MINIMO_COBRO, importeCobro, textoMotivos, textoSenal, textoResto, modoPago, etiquetaBoton,
-  ayudaBoton, textoPagarAhora, crearPago, guardarPago, leerPago, sesionValida, codigoValido,
+  ayudaBoton, textoPagarAhora, crearPago, cobroValido, textoCobro, guardarPago, leerPago, sesionValida, codigoValido,
   mensajeSinDatos, resolverPagoOk,
 } from "../../js/lib/pago.js";
 import { mensajeWhatsApp } from "../../js/lib/pedido.js";
@@ -85,7 +85,7 @@ test("mensajeWhatsApp con el pago entero dice lo pagado y no habla de señal", (
 });
 
 test("crearPago: mensaje con la señal pagada y otro con la señal pendiente", () => {
-  const p = crearPago(datos, { entero: false, senal: { obligatoria: true, importe: 9 }, ahora: 1000 });
+  const p = crearPago(datos, { cobro: { importe: 9, tipo: "senal" }, ahora: 1000 });
   assert.equal(p.codigo, "R-1234");
   assert.equal(p.entero, false);
   assert.equal(p.importe, 9);
@@ -95,11 +95,11 @@ test("crearPago: mensaje con la señal pagada y otro con la señal pendiente", (
   assert.ok(p.mensajePendiente.includes("Señal pendiente: 9,00 €"));
   assert.ok(p.mensaje.includes("Te lo guardamos hasta las 13:00"));
   // Señal por debajo del mínimo: se cobra (y se dice) 0,50 €.
-  assert.ok(crearPago(datos, { entero: false, senal: { importe: 0.2 }, ahora: 1 }).mensaje.includes("Señal pagada: 0,50 €"));
+  assert.ok(crearPago(datos, { cobro: { importe: 0.2, tipo: "senal" }, ahora: 1 }).mensaje.includes("Señal pagada: 0,50 €"));
 });
 
 test("crearPago entero: se cobra el total", () => {
-  const p = crearPago(datos, { entero: true, senal: { obligatoria: false, importe: 9 }, ahora: 1 });
+  const p = crearPago(datos, { cobro: { importe: 30, tipo: "total" }, ahora: 1 });
   assert.equal(p.entero, true);
   assert.equal(p.importe, 30);
   assert.ok(p.mensaje.includes("Pagado con tarjeta: 30,00 €"));
@@ -109,7 +109,7 @@ test("crearPago entero: se cobra el total", () => {
 
 test("guardarPago / leerPago: ida y vuelta, y se descarta lo roto, ajeno o viejo", () => {
   const s = almacen();
-  const p = crearPago(datos, { entero: false, senal: { importe: 9 }, ahora: 5000 });
+  const p = crearPago(datos, { cobro: { importe: 9, tipo: "senal" }, ahora: 5000 });
   assert.equal(guardarPago(s, p), true);
   assert.equal(CLAVE_PAGO, "lm-pago");
   assert.deepEqual(leerPago(s, 6000), p);
@@ -148,7 +148,7 @@ test("mensajes sin datos guardados (otro dispositivo)", () => {
 });
 
 test("resolverPagoOk: pagado con datos guardados del mismo código", () => {
-  const guardado = crearPago(datos, { entero: false, senal: { importe: 9 }, ahora: 1 });
+  const guardado = crearPago(datos, { cobro: { importe: 9, tipo: "senal" }, ahora: 1 });
   const r = resolverPagoOk({ guardado, verificado: { ok: true, pagado: true, codigo: "R-1234" } });
   assert.equal(r.estado, "pagado");
   assert.equal(r.codigo, "R-1234");
@@ -165,14 +165,14 @@ test("resolverPagoOk: pagado sin datos guardados o de otro código → mensaje g
   assert.equal(r.mensaje, mensajeSinDatos("R-7777", "pagado"));
   assert.equal(r.importe, null);
   assert.equal(r.limpiarBandeja, false);
-  const guardado = crearPago(datos, { entero: false, senal: { importe: 9 }, ahora: 1 });
+  const guardado = crearPago(datos, { cobro: { importe: 9, tipo: "senal" }, ahora: 1 });
   const otro = resolverPagoOk({ guardado, verificado: { ok: true, pagado: true, codigo: "R-7777" } });
   assert.equal(otro.mensaje, mensajeSinDatos("R-7777", "pagado"));
   assert.equal(otro.limpiarBandeja, false);
 });
 
 test("resolverPagoOk: sin confirmar → pendiente con el mensaje de pago pendiente", () => {
-  const guardado = crearPago(datos, { entero: false, senal: { importe: 9 }, ahora: 1 });
+  const guardado = crearPago(datos, { cobro: { importe: 9, tipo: "senal" }, ahora: 1 });
   for (const verificado of [{ ok: true, pagado: false, codigo: "R-1234" }, null, { ok: false, error: "no_encontrado" }, { ok: true, demo: true }]) {
     const r = resolverPagoOk({ guardado, verificado });
     assert.equal(r.estado, "pendiente");
@@ -189,7 +189,7 @@ test("resolverPagoOk: sin confirmar → pendiente con el mensaje de pago pendien
 });
 
 test("resolverPagoOk: pagado pero sin código válido del servidor → no se compara con lo guardado ni se vacía la bandeja", () => {
-  const guardado = crearPago(datos, { entero: false, senal: { importe: 9 }, ahora: 1 });
+  const guardado = crearPago(datos, { cobro: { importe: 9, tipo: "senal" }, ahora: 1 });
   for (const codigo of [undefined, "", "R-12", "<b>"]) {
     const r = resolverPagoOk({ guardado, verificado: { ok: true, pagado: true, codigo } });
     assert.equal(r.estado, "pagado");
@@ -197,4 +197,39 @@ test("resolverPagoOk: pagado pero sin código válido del servidor → no se com
     assert.equal(r.mensaje, mensajeSinDatos("R-1234", "pagado"), "sin comprobar, mensaje genérico (con el código guardado)");
     assert.equal(r.importe, null);
   }
+});
+
+test("cobroValido y textoCobro: lo que dice el servidor, o nada", () => {
+  assert.deepEqual(cobroValido({ importe: 9, tipo: "senal" }), { importe: 9, tipo: "senal" });
+  assert.deepEqual(cobroValido({ importe: "27.555", tipo: "total" }), { importe: 27.56, tipo: "total" });
+  for (const malo of [null, undefined, "x", {}, { importe: 9 }, { importe: 9, tipo: "entero" }, { importe: 0, tipo: "senal" },
+    { importe: -1, tipo: "total" }, { importe: "x", tipo: "total" }]) {
+    assert.equal(cobroValido(malo), null, JSON.stringify(malo));
+  }
+  assert.equal(textoCobro({ importe: 9, tipo: "senal" }), "Señal pagada: 9,00 €");
+  assert.equal(textoCobro({ importe: 27.55, tipo: "total" }), "Pagado con tarjeta: 27,55 €");
+  assert.equal(textoCobro({ importe: 9, tipo: "senal" }, false), "Señal pendiente: 9,00 €");
+  assert.equal(textoCobro(null), "");
+});
+
+test("crearPago usa el tipo del cobro, no lo elegido: total con señal obligatoria dice «Pagado con tarjeta»", () => {
+  const p = crearPago({ ...datos, senal: { obligatoria: true, importe: 9 } }, { cobro: { importe: 30, tipo: "total" }, ahora: 1 });
+  assert.equal(p.entero, true);
+  assert.ok(p.mensaje.includes("Pagado con tarjeta: 30,00 €"));
+  assert.ok(!p.mensaje.includes("Señal"));
+});
+
+test("resolverPagoOk: el cobro de verificar manda en la tarjeta y en el mensaje sin datos guardados", () => {
+  const guardado = crearPago(datos, { cobro: { importe: 9, tipo: "senal" }, ahora: 1 });
+  const r = resolverPagoOk({ guardado, verificado: { ok: true, pagado: true, codigo: "R-1234", cobro: { importe: 9, tipo: "senal" } } });
+  assert.equal(r.importe, 9);
+  assert.equal(r.entero, false);
+  assert.equal(r.mensaje, guardado.mensaje);
+  const otro = resolverPagoOk({ guardado: null, verificado: { ok: true, pagado: true, codigo: "R-7777", cobro: { importe: 27.55, tipo: "total" } } });
+  assert.equal(otro.entero, true);
+  assert.equal(otro.importe, 27.55);
+  assert.equal(otro.mensaje, "Hola. He pagado con tarjeta en la web mi encargo R-7777 (Pagado con tarjeta: 27,55 €). ¿Me lo confirmáis?");
+  // Sin pagar, el cobro no se da por hecho.
+  const pend = resolverPagoOk({ guardado: null, verificado: { ok: true, pagado: false, codigo: "R-7777", cobro: { importe: 9, tipo: "senal" } } });
+  assert.equal(pend.importe, null);
 });

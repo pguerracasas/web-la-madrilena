@@ -44,6 +44,7 @@
 .pago[data-estado="comprobando"] .pago__titulo { color: var(--suave); }
 
 .pago__texto { margin: 0 0 1rem; font-size: 1.05rem; line-height: 1.55; }
+.pago__paso { clear: both; margin: 1.25rem 0 0; font-size: 1.05rem; font-weight: 600; line-height: 1.45; }
 .pago__nota { margin: 0 0 1rem; color: var(--suave); }
 
 .pago__acciones { clear: both; display: grid; gap: .7rem; margin: 1.5rem 0 1.4rem; }

@@ -310,7 +310,7 @@
 .vitrina__pista { margin: 0; }
 .vitrina__pista span { display: inline-block; margin-left: .35rem; color: var(--rojo); }
 @media (prefers-reduced-motion: no-preference) {
-  .vitrina__pista span { animation: empujar 1.8s ease-in-out infinite; }
+  .vitrina__pista span { animation: empujar 1.8s ease-in-out 2; } /* un empujón (dos como mucho), nunca sin fin */
 }
 @keyframes empujar { 0%, 100% { transform: none; } 50% { transform: translateX(5px); } }
 @media (min-width: 761px) {

@@ -76,16 +76,36 @@ export function ayudaBoton(modo) {
 export const textoPagarAhora = (total) => `Pagar ahora con tarjeta (${eur(importeCobro(total))})`;
 
 /**
- * Lo que se guarda en sessionStorage antes de ir a Stripe.
- * `datos` es el pedido para mensajeWhatsApp con el total del servidor; `senal`, la del servidor.
- * Con `entero` se cobra el total; si no, la señal. Los dos mensajes dicen el importe cobrado.
+ * El cobro que dice el servidor (`cobro: {importe, tipo}`, con tipo "senal" o "total"), o null si no vale.
+ * Lo cobrado lo decide siempre el servidor: la web no lo deduce de lo que se eligió.
  */
-export function crearPago(datos, { entero = false, senal, ahora = Date.now() } = {}) {
-  const importe = importeCobro(entero ? datos.total : senal?.importe);
+export function cobroValido(c) {
+  const importe = Number(c?.importe);
+  return c && typeof c === "object" && (c.tipo === "senal" || c.tipo === "total") && Number.isFinite(importe) && importe > 0
+    ? { importe: round2(importe), tipo: c.tipo } : null;
+}
+
+/** "Señal pagada: 9,00 €" o "Pagado con tarjeta: 27,55 €" (con `pagado = false`, lo pendiente). */
+export function textoCobro(cobro, pagado = true) {
+  const c = cobroValido(cobro);
+  if (!c) return "";
+  const que = c.tipo === "total" ? (pagado ? "Pagado con tarjeta" : "Pago con tarjeta pendiente") : (pagado ? "Señal pagada" : "Señal pendiente");
+  return `${que}: ${eur(c.importe)}`;
+}
+
+/**
+ * Lo que se guarda en sessionStorage antes de ir a Stripe.
+ * `datos` es el pedido para mensajeWhatsApp con el total del servidor; `cobro`, lo que cobra el servidor.
+ * Los dos mensajes dicen el importe cobrado: "Señal pagada: X €" o "Pagado con tarjeta: X €" (o pendiente).
+ */
+export function crearPago(datos, { cobro, ahora = Date.now() } = {}) {
+  const c = cobroValido(cobro) ?? { importe: importeCobro(cobro?.importe), tipo: cobro?.tipo === "total" ? "total" : "senal" };
+  const entero = c.tipo === "total";
+  const importe = importeCobro(c.importe);
   const mensaje = (pagada) => (entero
     ? mensajeWhatsApp({ ...datos, senal: { obligatoria: false }, pagoTotal: { pagado: pagada, importe } })
     : mensajeWhatsApp({ ...datos, senal: { obligatoria: true, importe, pagada } }));
-  return { codigo: datos.codigo, entero: !!entero, importe, mensaje: mensaje(true), mensajePendiente: mensaje(false), t: ahora };
+  return { codigo: datos.codigo, entero, importe, mensaje: mensaje(true), mensajePendiente: mensaje(false), t: ahora };
 }
 
 export function guardarPago(storage, pago) {
@@ -114,9 +134,10 @@ export function leerPago(storage, ahora = Date.now()) {
 }
 
 /** Mensaje de WhatsApp cuando no hay pedido guardado (otro dispositivo, almacenamiento borrado). */
-export function mensajeSinDatos(codigo, estado) {
+export function mensajeSinDatos(codigo, estado, cobro = null) {
   const mio = codigoValido(codigo) ? `mi encargo ${codigo}` : "un encargo";
-  if (estado === "pagado") return `Hola. He pagado con tarjeta en la web ${mio}. ¿Me lo confirmáis?`;
+  const cuanto = textoCobro(cobro);
+  if (estado === "pagado") return `Hola. He pagado con tarjeta en la web ${mio}${cuanto ? ` (${cuanto})` : ""}. ¿Me lo confirmáis?`;
   if (estado === "cancelado") return `Hola. Estaba pagando en la web ${mio} y no he terminado el pago. ¿Me ayudáis?`;
   return `Hola. He pagado con tarjeta en la web ${mio}, pero la página aún está comprobando el pago. ¿Me lo confirmáis?`;
 }
@@ -125,7 +146,8 @@ export function mensajeSinDatos(codigo, estado) {
  * Qué enseñar en pago-ok a partir de lo guardado y de la respuesta de `verificar`.
  * Lo pagado solo se da por bueno para lo guardado si el servidor devuelve un código válido y es el mismo:
  * entonces se usa el mensaje guardado y se vacía la bandeja. Si no está pagado, basta lo guardado
- * (su mensaje dice "pendiente", que nunca promete de más).
+ * (su mensaje dice "pendiente", que nunca promete de más). Lo cobrado (señal o total, e importe) sale del
+ * `cobro` de verificar si lo trae; si no, de lo guardado al ir a Stripe (que también vino del servidor).
  */
 export function resolverPagoOk({ guardado = null, verificado = null } = {}) {
   const pagado = verificado?.ok === true && verificado.pagado === true;
@@ -135,15 +157,16 @@ export function resolverPagoOk({ guardado = null, verificado = null } = {}) {
     ? codigoServidor !== "" && guardado.codigo === codigoServidor
     : guardado.codigo === codigo);
   const estado = pagado ? "pagado" : "pendiente";
+  const cobro = pagado && codigoServidor ? cobroValido(verificado.cobro) : null;
   let mensaje;
   if (coincide) mensaje = pagado ? guardado.mensaje : guardado.mensajePendiente;
-  else mensaje = mensajeSinDatos(codigo, estado);
+  else mensaje = mensajeSinDatos(codigo, estado, cobro);
   return {
     estado,
     codigo,
     mensaje,
-    entero: coincide ? guardado.entero : false,
-    importe: coincide ? guardado.importe : null,
+    entero: cobro ? cobro.tipo === "total" : coincide ? guardado.entero : false,
+    importe: cobro ? cobro.importe : coincide ? guardado.importe : null,
     limpiarBandeja: pagado && coincide,
   };
 }

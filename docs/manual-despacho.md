@@ -19,6 +19,8 @@ La carta del finde se abre el **jueves a las 12:00** y se cierra el **viernes a 
 3. En la columna **id** deja **una fila por producto** de la carta de esta semana. El id es el mismo que tiene el producto en *Catalogo* (por ejemplo, **milhojas** o **empanada-atun**). Borra las filas de la semana pasada que ya no van.
 4. Elige la **pieza de la semana**: en su fila escribe **si** en la columna **pieza_semana**. En las demás filas, deja esa columna vacía o escribe **no**. Solo puede haber una.
 5. En la misma fila de la pieza, escribe en **unidades** cuántas hay para el finde (por ejemplo, **20**). Son para las dos tiendas juntas. La web las va descontando con cada encargo, enseña cuántas quedan y avisa cuando se agotan.
+   - Solo cuentan los encargos de la pieza para **ese sábado y ese domingo**.
+   - Para cualquier otro día la pieza se puede encargar sin límite, como un producto más del catálogo.
 6. Espera 5 minutos y abre la web en el móvil para comprobar que se ve la carta nueva.
 
 Si queréis cambiar el día o la hora de apertura y cierre, está en la pestaña **Ajustes**, en **apertura_carta** (por ejemplo, **jue 12:00**) y **cierre_carta** (por ejemplo, **vie 20:00**).
@@ -29,12 +31,28 @@ Cuando alguien encarga en la web, nos llega un **WhatsApp** con su pedido y un *
 
 1. Abre la pestaña **Encargos** y busca la fila con ese código (en el ordenador: Control + F y escribe el código).
 2. Mira la columna **pago_estado**:
-   - **pagado**: ha pagado la señal en la web. Perfecto.
-   - **no_requerido**: este encargo no necesita señal.
-   - **pendiente**: tenía que pagar la señal y aún no lo ha hecho. Recuérdaselo en la respuesta; la hoja se pone sola en **pagado** cuando pague.
-3. Revisa el pedido (columna **detalle**), la tienda y el día de recogida.
-4. Contesta al cliente por WhatsApp confirmando el encargo.
-5. En la columna **estado** de esa fila, cambia **nuevo** por **confirmado**.
+   - **pagado**: ha pagado con tarjeta en la web. Mira cuánto en el paso 3.
+   - **no_requerido**: no ha pagado nada en la web. Paga todo al recoger.
+   - **pendiente**: tenía que pagar con tarjeta y aún no lo ha hecho. Recuérdaselo en la respuesta; la hoja se pone sola en **pagado** cuando pague.
+3. Si ha pagado (o tiene que pagar) con tarjeta, mira dos columnas más:
+   - **pago_tipo**: **senal** si paga solo la señal; **total** si paga el encargo entero.
+   - **importe_cobrado**: lo que se cobra con tarjeta, en euros.
+4. Calcula lo que falta por cobrar **al recoger**:
+   - con **pago_tipo** **senal**: el **total** menos el **importe_cobrado**. Por ejemplo, total 30 € e importe_cobrado 9 €: al recoger se cobran **21 €**;
+   - con **pago_tipo** **total**: **nada**, ya está pagado entero.
+   - Si **pago_estado** sigue en **pendiente** el día de recogida, no ha pagado nada: se cobra el total en la tienda.
+5. Revisa el pedido (columna **detalle**), la tienda y el día de recogida.
+6. Contesta al cliente por WhatsApp confirmando el encargo.
+7. En la columna **estado** de esa fila, cambia **nuevo** por **confirmado**.
+
+**Cada día, aunque no llegue ningún WhatsApp:**
+
+1. Abre la pestaña **Encargos**.
+2. Revisa las filas con **estado** **nuevo**, sobre todo las que tienen **pago_estado** **pagado**. Son clientes que han pagado y quizá no nos han mandado el WhatsApp.
+3. Confírmales el encargo por WhatsApp o llámales (el móvil está en la columna **movil**).
+4. Cambia **nuevo** por **confirmado**.
+
+Para enterarte enseguida de cada encargo nuevo, pon un correo en **email_avisos** (punto 10). Es muy recomendable hacerlo desde el primer día.
 
 ## 3. Enviar el recordatorio
 
@@ -76,7 +94,7 @@ Las reglas:
 Para devolverla:
 
 1. En la hoja, pestaña **Encargos**, busca la fila por su **código** (por ejemplo, **R-4821**) y comprueba que **pago_estado** dice **pagado**.
-2. Apunta de esa fila el **día en que se hizo** (columna **recibido**) y el **importe pagado** (columna **senal_importe**; si pagó todo, la columna **total**).
+2. Apunta de esa fila el **día en que se hizo** (columna **recibido**) y el **importe pagado** (columna **importe_cobrado**). La columna **pago_tipo** dice si fue la **senal** o el **total**. En filas antiguas sin **importe_cobrado**, mira **senal_importe** (o **total**, si pagó todo).
 3. Entra en el **panel de Stripe** (dashboard.stripe.com) con la cuenta de la empresa.
 4. En el menú de la izquierda, entra en **Pagos**.
 5. Busca en la lista el pago de **ese día** y **ese importe**, y ábrelo.
@@ -128,7 +146,9 @@ En **Ajustes** también están el porcentaje de la señal (**senal_pct**, ahora 
 
 ## 10. Avisos por correo
 
-Si queréis recibir un correo cada vez que entra un encargo nuevo:
+**Muy recomendable desde el primer día.** Si un cliente paga en la web pero no nos manda el WhatsApp, el correo es la forma de enterarse a tiempo. El correo dice también qué se cobra con tarjeta (la señal o el total) y cuánto falta por cobrar al recoger.
+
+Para recibir un correo cada vez que entra un encargo nuevo:
 
 1. Abre la pestaña **Ajustes**.
 2. En la fila **email_avisos**, escribe el correo en la columna **valor**.

@@ -65,59 +65,22 @@ const tresMilhojas = async (page) => { for (let i = 0; i < 3; i++) await mas(pag
 
 // ---------- Hoja ----------
 
-test("con pagoPrevio:true para 600112233 la hoja exige la señal aunque el total sea de 10 €", async () => {
-  const { page, llamadas, cerrar } = await abrirEncargos({
-    respuestas: { cliente: (d) => ({ ok: true, pagoPrevio: d.movil === "600112233" }) },
-  });
+test("la web no pregunta por el móvil: 10 € no piden señal hasta que lo diga el servidor", async () => {
+  const { page, llamadas, cerrar } = await abrirEncargos();
   try {
     await mas(page, "bica").click();
     await bandeja(page).click();
     const h = hoja(page);
-    const boton = h.locator(".hoja__enviar");
-    // Antes de saber el móvil: 10 € no exige señal; se puede elegir cómo pagar.
-    assert.equal(await h.locator(".senal").isVisible(), false);
-    assert.equal(await h.getByLabel("Pagar al recoger").isChecked(), true);
-    assert.equal(await h.getByLabel("Pagar ahora con tarjeta (10,00 €)").isChecked(), false);
-    assert.equal((await boton.innerText()).trim(), "Reservar por WhatsApp");
-
     const movil = h.getByLabel("Móvil");
     await movil.fill("+34 600 11 22 33");
     await movil.blur();
-    await h.locator(".senal").waitFor();
-    assert.equal((await h.locator(".senal__texto").innerText()).trim(),
-      "Este encargo necesita una señal de 3,00 € (el 30 %) porque la última vez no se pudo recoger un encargo.");
-    assert.match(await h.locator(".senal").innerText(), /El resto, 7,00 €, lo pagas al recoger\./);
-    const enlace = h.locator(".senal a", { hasText: "Condiciones de venta" });
-    assert.equal(await enlace.getAttribute("href"), "condiciones.html");
-    assert.equal(await h.locator(".pago-eleccion").isVisible(), false, "con señal obligatoria no se elige");
-    assert.equal((await boton.innerText()).trim(), "Pagar señal y reservar");
-    const consultas = llamadas.filter((l) => l.accion === "cliente");
-    assert.equal(consultas.length, 1);
-    assert.equal(consultas[0].movil, "600112233");
-
-    // Con otro móvil vuelve a ser opcional.
-    await movil.fill("611 22 33 44");
-    await movil.blur();
-    await h.locator(".pago-eleccion").waitFor();
-    assert.equal(await h.locator(".senal").isVisible(), false);
-    assert.equal((await boton.innerText()).trim(), "Reservar por WhatsApp");
-    assert.deepEqual(sinErrores(page), []);
-  } finally { await cerrar(); }
-});
-
-test("si la consulta del cliente falla, se sigue sin señal y se puede escribir", async () => {
-  const { page, cerrar } = await abrirEncargos({ respuestas: { cliente: { ok: false, error: "interno" } } });
-  try {
-    await mas(page, "bica").click();
-    await bandeja(page).click();
-    const h = hoja(page);
-    await h.getByLabel("Móvil").fill("600112233");
-    await h.getByLabel("Móvil").blur();
     await h.getByLabel("Nombre").fill("Carmen");
-    assert.equal(await h.getByLabel("Nombre").inputValue(), "Carmen");
-    await espera(200);
+    await espera(300);
     assert.equal(await h.locator(".senal").isVisible(), false);
-    assert.equal(await h.locator(".pago-eleccion").isVisible(), true);
+    assert.equal(await h.getByLabel("Pagar al recoger").isChecked(), true);
+    assert.equal((await h.locator(".hoja__enviar").innerText()).trim(), "Reservar por WhatsApp");
+    assert.deepEqual(llamadas.filter((l) => l.accion !== "datos"), [], "ninguna consulta del móvil");
+    assert.deepEqual(sinErrores(page), []);
   } finally { await cerrar(); }
 });
 
@@ -139,7 +102,7 @@ test("el bloque de la señal sustituye a la estimación: 39 € → 11,70 € po
 test("con pagoUrl, el envío navega a esa URL y sessionStorage[lm-pago] guarda el código y el mensaje", async () => {
   const { page, llamadas, cerrar } = await abrirEncargos({
     respuestas: {
-      encargo: (d) => ({ ok: true, codigo: d.codigo, total: 39, senal: { obligatoria: true, motivos: ["importe"], importe: 11.7 }, quedan: 6, pagoUrl: CHECKOUT }),
+      encargo: (d) => ({ ok: true, codigo: d.codigo, total: 39, senal: { obligatoria: true, motivos: ["importe"], importe: 11.7 }, quedan: 6, cobro: { importe: 11.7, tipo: "senal" }, pagoUrl: CHECKOUT }),
     },
   });
   try {
@@ -169,7 +132,7 @@ test("con pagoUrl, el envío navega a esa URL y sessionStorage[lm-pago] guarda e
 
 test("sin señal obligatoria se puede elegir «Pagar ahora con tarjeta»: se paga el total", async () => {
   const { page, llamadas, cerrar } = await abrirEncargos({
-    respuestas: { encargo: (d) => ({ ok: true, codigo: d.codigo, total: 27.55, senal: { obligatoria: false, importe: 8.27 }, pagoUrl: CHECKOUT }) },
+    respuestas: { encargo: (d) => ({ ok: true, codigo: d.codigo, total: 27.55, senal: { obligatoria: false, importe: 8.27 }, cobro: { importe: 27.55, tipo: "total" }, pagoUrl: CHECKOUT }) },
   });
   try {
     await vigilar(page, STRIPE);
@@ -237,7 +200,7 @@ test("duplicado con pagoPendiente: se pide esperar un minuto y no se navega", as
 
 test("duplicado ya pagado: va a WhatsApp con la señal pagada", async () => {
   const { page, cerrar } = await abrirEncargos({
-    respuestas: { encargo: (d) => ({ ok: true, duplicado: true, codigo: d.codigo, total: 39, senal: { obligatoria: true, importe: 11.7 }, pagado: true }) },
+    respuestas: { encargo: (d) => ({ ok: true, duplicado: true, codigo: d.codigo, total: 39, senal: { obligatoria: true, importe: 11.7 }, cobro: { importe: 11.7, tipo: "senal" }, pagado: true }) },
   });
   try {
     const wa = await vigilar(page, /^https:\/\/wa\.me\//);
@@ -254,7 +217,7 @@ test("duplicado ya pagado: va a WhatsApp con la señal pagada", async () => {
 
 test("duplicado ya pagado sin señal obligatoria (se pagó el total): «Pagado con tarjeta», aunque ahora se elija pagar al recoger", async () => {
   const { page, llamadas, cerrar } = await abrirEncargos({
-    respuestas: { encargo: (d) => ({ ok: true, duplicado: true, codigo: d.codigo, total: 27.55, senal: { obligatoria: false, importe: 8.27 }, pagado: true }) },
+    respuestas: { encargo: (d) => ({ ok: true, duplicado: true, codigo: d.codigo, total: 27.55, senal: { obligatoria: false, importe: 8.27 }, cobro: { importe: 27.55, tipo: "total" }, pagado: true }) },
   });
   try {
     const wa = await vigilar(page, /^https:\/\/wa\.me\//);
@@ -271,11 +234,52 @@ test("duplicado ya pagado sin señal obligatoria (se pagó el total): «Pagado c
   } finally { await cerrar(); }
 });
 
+test("el mensaje dice lo que cobra el servidor (cobro): señal obligatoria con «Pagar ahora» → «Pagado con tarjeta: 10,00 €»", async () => {
+  const { page, llamadas, cerrar } = await abrirEncargos({
+    respuestas: {
+      encargo: (d) => ({ ok: true, codigo: d.codigo, total: 10, senal: { obligatoria: true, motivos: ["pago_previo"], importe: 3 }, cobro: { importe: 10, tipo: "total" }, pagoUrl: CHECKOUT }),
+    },
+  });
+  try {
+    await vigilar(page, STRIPE);
+    await mas(page, "bica").click();
+    await rellenarHoja(page);
+    await hoja(page).getByText("Pagar ahora con tarjeta (10,00 €)").click();
+    await enviarHoja(page);
+    await page.waitForURL(CHECKOUT);
+    assert.equal(llamadas.find((l) => l.accion === "encargo").pagarAhora, true);
+    await page.goBack();
+    await page.waitForSelector("main[data-origen]", { state: "attached" });
+    const pago = await leerJSON(page, "sessionStorage", "lm-pago");
+    assert.equal(pago.entero, true);
+    assert.equal(pago.importe, 10);
+    assert.match(pago.mensaje, /Pagado con tarjeta: 10,00 €/);
+    assert.doesNotMatch(pago.mensaje, /Señal pagada/);
+  } finally { await cerrar(); }
+});
+
+test("duplicado ya pagado: el mensaje sale del cobro del servidor, no de lo que se elige ahora", async () => {
+  const { page, llamadas, cerrar } = await abrirEncargos({
+    respuestas: {
+      encargo: (d) => ({ ok: true, duplicado: true, codigo: d.codigo, total: 10, senal: { obligatoria: true, importe: 3 }, cobro: { importe: 10, tipo: "total" }, pagado: true }),
+    },
+  });
+  try {
+    const wa = await vigilar(page, /^https:\/\/wa\.me\//);
+    await mas(page, "bica").click();
+    await rellenarHoja(page);
+    await enviarHoja(page); // «Pagar al recoger»: la web no pedía pagar, pero el servidor ya cobró el total
+    await esperarVisitas(wa, 1);
+    assert.equal(llamadas.find((l) => l.accion === "encargo").pagarAhora, false);
+    assert.match(textoDe(wa[0]), /Pagado con tarjeta: 10,00 €/);
+    assert.doesNotMatch(textoDe(wa[0]), /Señal/);
+  } finally { await cerrar(); }
+});
+
 test("tras «Falta pagar la señal», cerrar y volver a abrir la hoja conserva la señal que pidió el servidor", async () => {
   let n = 0;
   const { page, llamadas, cerrar } = await abrirEncargos({
     respuestas: {
-      cliente: { ok: false, error: "interno" },
       encargo: (d) => (++n === 1
         ? { ok: true, codigo: d.codigo, total: 10, senal: { obligatoria: true, motivos: ["pago_previo"], importe: 3 }, pagoUrl: CHECKOUT }
         : { ok: true, duplicado: true, codigo: d.codigo, total: 10, senal: { obligatoria: true, importe: 3 }, pagoUrl: CHECKOUT }),
@@ -306,31 +310,9 @@ test("tras «Falta pagar la señal», cerrar y volver a abrir la hoja conserva l
   } finally { await cerrar(); }
 });
 
-test("si la consulta del móvil llega justo al enviar y pide señal, no se envía: se enseña la señal primero", async () => {
-  const { page, llamadas, cerrar } = await abrirEncargos({
-    respuestas: { cliente: async () => { await espera(500); return { ok: true, pagoPrevio: true }; } },
-  });
-  try {
-    await mas(page, "bica").click();
-    await bandeja(page).click();
-    const h = hoja(page);
-    await h.getByLabel("Nombre").fill("Carmen");
-    await h.getByText("Rosalía de Castro", { exact: true }).click();
-    await h.getByLabel("Día de recogida").fill(MINIMA);
-    await h.getByLabel("Móvil").fill("600112233");
-    await enviarHoja(page); // el blur del móvil lanza la consulta a la vez que el envío
-    await h.locator(".hoja__aviso").filter({ hasText: /necesita una señal/ }).waitFor();
-    assert.equal(llamadas.filter((l) => l.accion === "encargo").length, 0, "no debía enviarse aún");
-    assert.equal(await h.locator(".senal").isVisible(), true);
-    assert.equal((await h.locator(".hoja__enviar").innerText()).trim(), "Pagar señal y reservar");
-    assert.equal(await h.locator(".hoja__enviar").isDisabled(), false);
-  } finally { await cerrar(); }
-});
-
 test("si el servidor pide señal que la web no esperaba, se explica y solo se paga si se pulsa", async () => {
   const { page, cerrar } = await abrirEncargos({
     respuestas: {
-      cliente: { ok: false, error: "interno" },
       encargo: (d) => ({ ok: true, codigo: d.codigo, total: 10, senal: { obligatoria: true, motivos: ["pago_previo"], importe: 3 }, pagoUrl: CHECKOUT }),
     },
   });
@@ -420,6 +402,11 @@ test("de la hoja a pago-ok: «Señal pagada», WhatsApp con «Señal pagada: 9,0
     assert.match(textoDe(href), /Señal pagada: 9,00 €/);
     assert.match(textoDe(href), /Total: 30,00 €/);
     assert.match(await page.locator("main").innerText(), /Te lo guardamos hasta las 13:00 del día de recogida; después sale a la vitrina\./);
+    assert.match(await page.locator(".pago__texto").innerText(), /Señal pagada: 9,00 €/);
+    // Una línea clara justo encima del botón: sin el WhatsApp, nadie confirma el encargo.
+    const paso = page.locator(".pago__paso");
+    assert.equal((await paso.innerText()).trim(), "Último paso: envíanos el encargo por WhatsApp para que lo confirmemos.");
+    assert.ok((await paso.boundingBox()).y < (await wa.boundingBox()).y, "la línea va encima del botón");
     const codigo = llamadas.find((l) => l.accion === "encargo").codigo;
     assert.match(await tarjeta.innerText(), new RegExp(codigo));
     assert.equal(await page.evaluate(() => localStorage.getItem("lm-bandeja")), null, "pagado: la bandeja se vacía");
@@ -474,6 +461,7 @@ test("con verificar → {pagado:false} tres veces aparece «Estamos comprobando 
     const href = await page.locator(".pago a[href^='https://wa.me/']").first().getAttribute("href");
     assert.match(textoDe(href), /Señal pendiente: 9,00 €/);
     assert.match(await page.locator(".pago").innerText(), /pendiente/i);
+    assert.equal(await page.locator(".pago__paso").isVisible(), false);
     assert.match(await page.locator("main").innerText(), /Te lo guardamos hasta las 13:00/);
     assert.ok(await page.evaluate(() => localStorage.getItem("lm-bandeja")), "sin confirmar, la bandeja se conserva");
   } finally { await cerrar(); }
@@ -501,6 +489,21 @@ test("pago-ok en otro dispositivo (sin lm-pago): mensaje genérico con el códig
     assert.match(texto, /R-4821/);
     assert.match(texto, /pagado/);
     assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("lm-bandeja"))).codigo, "R-1111");
+  } finally { await cerrar(); }
+});
+
+test("pago-ok en otro dispositivo con el cobro de verificar: «Encargo pagado», «Pagado con tarjeta: 27,55 €» y el último paso", async () => {
+  const { page, cerrar } = await abrirPagoOk("?session_id=cs_test_otro", {
+    pago: false, bandejaCodigo: "R-1111",
+    respuestas: { verificar: { ok: true, pagado: true, codigo: "R-4821", cobro: { importe: 27.55, tipo: "total" } } },
+  });
+  try {
+    await page.locator(".pago[data-estado='pagado']").waitFor();
+    assert.equal((await page.locator("main h1").innerText()).trim(), "Encargo pagado");
+    assert.match(await page.locator(".pago__texto").innerText(), /Pagado con tarjeta: 27,55 €/);
+    assert.equal(await page.locator(".pago__paso").isVisible(), true);
+    const texto = textoDe(await page.getByRole("link", { name: "Enviar el encargo por WhatsApp" }).getAttribute("href"));
+    assert.match(texto, /R-4821 \(Pagado con tarjeta: 27,55 €\)/);
   } finally { await cerrar(); }
 });
 

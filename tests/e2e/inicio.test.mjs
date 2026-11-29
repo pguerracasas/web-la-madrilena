@@ -62,6 +62,32 @@ test("el estado de la portada dice qué tienda está abierta y hasta cuándo", a
   } finally { await cerrar(); }
 });
 
+test("el estado de la portada no es una región aria-live y solo se reescribe si el texto cambia", async () => {
+  const { page, cerrar } = await abrir("index.html", { hora: VIERNES, respuestas: { datos: datosApi() } });
+  try {
+    await datosCargados(page);
+    const estado = page.locator(".portada__estado");
+    assert.equal(await estado.getAttribute("aria-live"), null);
+    const cambios = await page.evaluate(async ([viernes, domingo]) => {
+      const { pintarEstado } = await import("./js/paginas/inicio.js");
+      const caja = document.querySelector(".portada__estado");
+      let n = 0;
+      new MutationObserver((m) => { n += m.length; }).observe(caja, { childList: true, subtree: true, characterData: true });
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      pintarEstado(new Date(viernes));
+      pintarEstado(new Date(viernes));
+      await tick();
+      const iguales = n;
+      pintarEstado(new Date(domingo));
+      await tick();
+      return { iguales, distinto: n, texto: caja.textContent };
+    }, [VIERNES, DOMINGO_NOCHE]);
+    assert.equal(cambios.iguales, 0, "con el mismo texto no se toca");
+    assert.ok(cambios.distinto > 0, "con otro texto sí se reescribe");
+    assert.match(cambios.texto, /Cerrado ahora/);
+  } finally { await cerrar(); }
+});
+
 test("de noche, el estado dice cuándo abre la próxima tienda", async () => {
   const { page, cerrar } = await abrir("index.html", { hora: DOMINGO_NOCHE, respuestas: { datos: datosApi() } });
   try {

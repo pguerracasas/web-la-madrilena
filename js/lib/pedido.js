@@ -86,6 +86,26 @@ export function ventanaCarta(ahora, ajustes) {
     : { abierta, texto: `La próxima carta, el ${DIAS[ap.dia]} a las ${ap.hora}` };
 }
 
+/** "2027-01-09" + 1 → "2027-01-10" (fechas de calendario, sin horas). */
+export function sumarDias(iso, n) {
+  const [a, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/**
+ * El sábado y el domingo (AAAA-MM-DD, Madrid) que siguen a la apertura de carta más reciente:
+ * los únicos días en que las unidades de la pieza de la semana tienen tope. Paridad con findePieza_ (Logica.gs).
+ */
+export function findePieza(ahora, ajustes) {
+  const ap = parseDiaHora(ajustes?.apertura_carta, "jue 12:00");
+  const t = horaMadrid(ahora);
+  const now = t.diaSemana * 1440 + t.h * 60 + t.min;
+  let atras = (t.diaSemana - ap.dia + 7) % 7;
+  if (atras === 0 && now < ap.min) atras = 7;
+  const sabado = sumarDias(sumarDias(t.iso, -atras), (6 - ap.dia + 7) % 7);
+  return [sabado, sumarDias(sabado, 1)];
+}
+
 export function codigoPedido(rand = Math.random) {
   const n = Math.min(9999, Math.floor(rand() * 10000));
   return `R-${String(n).padStart(4, "0")}`;

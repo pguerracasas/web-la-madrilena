@@ -51,10 +51,13 @@ function pintarOk(r, sesionOk) {
   const otra = $(".pago__otra");
   const sello = $(".pago__sello");
 
+  const paso = $(".pago__paso");
   if (r.estado === "pagado") {
-    $(".pago__titulo").textContent = r.entero ? "Encargo pagado" : "Señal pagada";
-    const recibido = r.importe ? `Hemos recibido tu pago de ${eur(r.importe)}.` : "Hemos recibido tu pago.";
-    $(".pago__texto").innerHTML = htmlImportes(`${recibido} Último paso: envía el encargo por WhatsApp y te lo confirmamos.`);
+    // Lo cobrado (señal o total) viene del servidor: de verificar o de lo guardado al ir a Stripe.
+    $(".pago__titulo").textContent = !r.importe ? "Pago recibido" : r.entero ? "Encargo pagado" : "Señal pagada";
+    const cobro = r.importe ? ` ${r.entero ? "Pagado con tarjeta" : "Señal pagada"}: ${eur(r.importe)}.` : "";
+    $(".pago__texto").innerHTML = htmlImportes(`Hemos recibido tu pago.${cobro}`);
+    paso.hidden = false;
     wa.textContent = "Enviar el encargo por WhatsApp";
     otra.hidden = true;
     sello.hidden = false;
@@ -65,6 +68,7 @@ function pintarOk(r, sesionOk) {
     $(".pago__texto").textContent = "Aún no nos ha llegado la confirmación. Si ya te han cobrado, no te preocupes: lo revisamos nosotros. "
       + "Envíanos el encargo por WhatsApp; irá marcado como pago pendiente y te lo confirmamos.";
     wa.textContent = "Enviar por WhatsApp (pago pendiente)";
+    paso.hidden = true;
     otra.hidden = !sesionOk;
     sello.hidden = true;
   }

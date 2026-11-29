@@ -23,7 +23,9 @@ Todas van en la carpeta `images/productos/`, en **JPG**, con **proporción 4:5**
 | `napolitana.jpg` | Napolitanas de chocolate, con una partida para ver el chocolate. |
 | `barra.jpg` | Barras de pan del día, en el cesto o sobre la mesa del obrador. |
 
-### Las 8 especialidades (Club 1874 · pasaporte)
+### Las 8 especialidades (Club 1874 · pasaporte) · para más adelante (la web aún no las muestra)
+
+Estas fotos no corren prisa: hoy la web no las enseña. Se dejan apuntadas para cuando el pasaporte las use.
 
 | Archivo | Qué debe salir |
 | --- | --- |

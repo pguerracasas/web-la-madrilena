@@ -155,21 +155,58 @@ test("con la carta cerrada no se marca «Del finde» y se avisa de la próxima",
   } finally { await cerrar(); }
 });
 
-test("la pieza de la semana: «Quedan 7 de 20», no deja pasar de lo que queda y a 0 está agotada", async () => {
+const lineasGuardadas = async (page) => JSON.parse(await page.evaluate(() => localStorage.getItem("lm-bandeja")) ?? "null")?.lineas ?? [];
+
+test("la pieza de la semana: «Quedan 1 de 20» y el tope solo vale para el sábado y el domingo de la carta", async () => {
   const { page, cerrar } = await abrirEncargos({ respuestas: { datos: datosApi({ quedan: 1 }) } });
   try {
     assert.match(await ficha(page, "milhojas").innerText(), /Quedan 1 de 20/i);
-    await mas(page, "milhojas").click();
-    await mas(page, "milhojas").click();
+    // Sin día elegido (puede ser para otro día), no hay tope.
+    for (let i = 0; i < 3; i++) await mas(page, "milhojas").click();
+    assert.equal(await mas(page, "milhojas").isDisabled(), false);
+    assert.deepEqual(await lineasGuardadas(page), [{ id: "milhojas", cantidad: 1.5 }]);
+    // El domingo 10 es de la carta: se ajusta a lo que queda, se avisa y el «+» se desactiva.
+    await rellenarHoja(page);
+    const h = hoja(page);
+    await h.locator(".hoja__aviso").filter({ hasText: /solo quedan 1 de Milhojas/ }).waitFor();
+    assert.match(await h.locator(".linea", { hasText: "Milhojas" }).innerText(), /1 kg/);
+    assert.equal(await h.locator('.linea[data-id="milhojas"] [data-accion="mas"]').isDisabled(), true);
     assert.equal(await mas(page, "milhojas").isDisabled(), true);
-    const g = JSON.parse(await page.evaluate(() => localStorage.getItem("lm-bandeja")));
-    assert.deepEqual(g.lineas, [{ id: "milhojas", cantidad: 1 }]);
+    assert.deepEqual(await lineasGuardadas(page), [{ id: "milhojas", cantidad: 1 }]);
+    // Para otro día, otra vez sin tope.
+    await h.getByLabel("Día de recogida").fill("2027-01-13");
+    assert.equal(await h.locator('.linea[data-id="milhojas"] [data-accion="mas"]').isDisabled(), false);
+    await h.locator('.linea[data-id="milhojas"] [data-accion="mas"]').click();
+    assert.deepEqual(await lineasGuardadas(page), [{ id: "milhojas", cantidad: 1.5 }]);
+    assert.deepEqual(sinErrores(page), []);
   } finally { await cerrar(); }
   const otra = await abrirEncargos({ respuestas: { datos: datosApi({ quedan: 0 }) } });
   try {
     assert.match(await ficha(otra.page, "milhojas").innerText(), /Agotada/i);
+    assert.equal(await mas(otra.page, "milhojas").isDisabled(), false, "para otro día se puede encargar");
+    await mas(otra.page, "milhojas").click();
+    await rellenarHoja(otra.page);
+    const aviso = hoja(otra.page).locator(".hoja__aviso");
+    await aviso.filter({ hasText: /agotada para el sábado y el domingo/ }).waitFor();
+    assert.match(await aviso.innerText(), /Para otro día sí puedes encargarla/);
     assert.equal(await mas(otra.page, "milhojas").isDisabled(), true);
+    assert.deepEqual(await lineasGuardadas(otra.page), []);
   } finally { await otra.cerrar(); }
+});
+
+test("pieza para otro día: el pedido sale con más de lo que queda para el finde", async () => {
+  const { page, llamadas, cerrar } = await abrirEncargos({
+    respuestas: { datos: datosApi({ quedan: 1 }), encargo: (d) => ({ ...OK, codigo: d.codigo, total: 52, quedan: 1 }) },
+  });
+  try {
+    const visitas = await vigilarWhatsApp(page);
+    for (let i = 0; i < 4; i++) await mas(page, "milhojas").click();
+    await rellenarHoja(page, { fecha: "2027-01-14" });
+    await enviarHoja(page);
+    await esperarVisitas(visitas, 1);
+    assert.deepEqual(llamadas.find((l) => l.accion === "encargo").lineas, [{ id: "milhojas", cantidad: 2 }]);
+    assert.match(textoDe(visitas[0]), /• 2 kg Milhojas/);
+  } finally { await cerrar(); }
 });
 
 test("la hoja es un diálogo modal: líneas editables, Escape y «Cerrar» devuelven el foco a la bandeja", async () => {
@@ -398,7 +435,7 @@ test("si la pieza está agotada, se avisa, se actualiza lo que queda y no se nav
   } finally { await cerrar(); }
 });
 
-test("código en uso: se genera otro y se reintenta una vez sola", async () => {
+test("código en uso: se genera otro y se reintenta", async () => {
   const { page, llamadas, cerrar } = await abrirEncargos({
     respuestas: { encargo: (d) => (llamadas.filter((l) => l.accion === "encargo").length === 1 ? { ok: false, error: "codigo_en_uso" } : { ...OK, codigo: d.codigo }) },
   });
@@ -415,14 +452,16 @@ test("código en uso: se genera otro y se reintenta una vez sola", async () => {
   } finally { await cerrar(); }
 });
 
-test("código en uso dos veces: no se insiste más y se pide volver a intentarlo", async () => {
+test("código en uso tres veces: se reintenta dos veces con códigos nuevos y luego se pide volver a intentarlo", async () => {
   const { page, llamadas, cerrar } = await abrirEncargos({ respuestas: { encargo: { ok: false, error: "codigo_en_uso" } } });
   try {
     await llenarBandeja(page);
     await rellenarHoja(page);
     await enviarHoja(page);
     await hoja(page).locator(".hoja__aviso").filter({ hasText: /vuelve a/i }).waitFor();
-    assert.equal(llamadas.filter((l) => l.accion === "encargo").length, 2);
+    const envios = llamadas.filter((l) => l.accion === "encargo");
+    assert.equal(envios.length, 3);
+    assert.equal(new Set(envios.map((e) => e.codigo)).size, 3, "cada intento con un código distinto");
     assert.match(page.url(), /encargos\.html/);
   } finally { await cerrar(); }
 });

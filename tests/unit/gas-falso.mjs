@@ -49,7 +49,8 @@ class Hoja {
   columna(nombre) { return this.datos[0].indexOf(nombre) + 1; }
 }
 
-export function crearEntorno({ propiedades = { STRIPE_SECRET_KEY: "sk_test_FALSA123", SITE_URL: "https://web.test/" }, stripe } = {}) {
+/** `ahora` (ISO o Date): reloj fijo para el script (new Date() y Date.now() sin argumentos). */
+export function crearEntorno({ propiedades = { STRIPE_SECRET_KEY: "sk_test_FALSA123", SITE_URL: "https://web.test/" }, stripe, ahora } = {}) {
   const hojas = new Map();
   const libro = {
     getSheetByName: (n) => hojas.get(n) || null,
@@ -112,6 +113,17 @@ export function crearEntorno({ propiedades = { STRIPE_SECRET_KEY: "sk_test_FALSA
     },
   };
   vm.createContext(ctx);
+  if (ahora !== undefined) {
+    const t = new Date(ahora).getTime();
+    vm.runInContext(`(() => {
+      const Real = Date;
+      class Fijo extends Real {
+        constructor(...a) { if (a.length) super(...a); else super(${t}); }
+        static now() { return ${t}; }
+      }
+      globalThis.Date = Fijo;
+    })()`, ctx);
+  }
   for (const f of ["Logica.gs", "Code.gs"]) {
     vm.runInContext(fs.readFileSync(new URL(`../../apps-script/${f}`, import.meta.url), "utf8"), ctx, { filename: f });
   }

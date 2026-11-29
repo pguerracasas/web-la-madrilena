@@ -129,7 +129,7 @@
 .escaparate__pista span { display: inline-block; margin-left: .35rem; color: var(--rojo); }
 .escaparate__pista[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .escaparate__pista span { animation: empujar 1.8s ease-in-out infinite; }
+  .escaparate__pista span { animation: empujar 1.8s ease-in-out 2; } /* un empujón (dos como mucho), nunca sin fin */
 }
 @keyframes empujar { 0%, 100% { transform: none; } 50% { transform: translateX(5px); } }
 

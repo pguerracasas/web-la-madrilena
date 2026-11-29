@@ -62,6 +62,18 @@ test("solo pago-ok, pago-cancelado y la 404 piden no salir en los buscadores", (
   }
 });
 
+test("robots.txt aparta las maquetas y cada maqueta pide no salir en los buscadores", () => {
+  const robots = readFileSync(join(RAIZ, "robots.txt"), "utf8");
+  assert.match(robots, /^User-agent: \*$/m);
+  assert.match(robots, /^Disallow: \/mockups\/$/m);
+  const maquetas = readdirSync(join(RAIZ, "mockups")).filter((f) => f.endsWith(".html"));
+  assert.ok(maquetas.length >= 3);
+  for (const f of maquetas) {
+    const head = readFileSync(join(RAIZ, "mockups", f), "utf8").split("</head>")[0];
+    assert.equal(etiquetas(head, "meta").find((m) => m.name === "robots")?.content, "noindex", f);
+  }
+});
+
 // ---------- JSON-LD de la panadería ----------
 
 function jsonLd() {

@@ -38,18 +38,24 @@ const precio = (p) => (Number.isFinite(Number(p.precio)) && p.precio !== null &&
 
 const aMin = (hhmm) => { const [h, m] = String(hhmm).split(":").map(Number); return h * 60 + m; };
 
-/** "Abierto ahora · Churruca hasta las 21:00" o la tienda que antes abre. */
+/**
+ * "Abierto ahora · Churruca hasta las 21:00" o la tienda que antes abre.
+ * Se refresca cada minuto, pero solo se reescribe si el texto cambia (no es un aviso: sin aria-live).
+ */
 export function pintarEstado(ahora = new Date()) {
   const caja = $(".portada__estado");
   if (!caja) return;
   const r = resumenTiendas(CONFIG.tiendas, ahora);
-  if (!r) { caja.textContent = ""; return; }
-  if (r.abierto) {
-    caja.innerHTML = `<span class="punto" aria-hidden="true"></span>Abierto ahora<br> ${esc(r.tienda.nombre)} ${esc(r.detalle)}`;
-    return;
+  let html = "";
+  if (r?.abierto) {
+    html = `<span class="punto" aria-hidden="true"></span>Abierto ahora<br> ${esc(r.tienda.nombre)} ${esc(r.detalle)}`;
+  } else if (r) {
+    html = `<span class="punto punto--cerrado" aria-hidden="true"></span>Cerrado ahora`
+      + (r.detalle ? `<br> ${esc(r.tienda.nombre)} ${esc(r.detalle)}` : "");
   }
-  caja.innerHTML = `<span class="punto punto--cerrado" aria-hidden="true"></span>Cerrado ahora`
-    + (r.detalle ? `<br> ${esc(r.tienda.nombre)} ${esc(r.detalle)}` : "");
+  if (caja.dataset.pintado === html) return;
+  caja.innerHTML = html;
+  caja.dataset.pintado = html;
 }
 
 /** Píldora "En el horno" (solo si hay una hornada en la próxima hora). */

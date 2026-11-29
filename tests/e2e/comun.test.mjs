@@ -5,7 +5,7 @@ import { abrir, sinErrores, sinScrollHorizontal, terminar } from "./ayuda.mjs";
 
 after(terminar);
 
-const PAGINAS = ["index", "encargos", "club", "empresas", "privacidad", "condiciones", "404"];
+const PAGINAS = ["index", "encargos", "club", "empresas", "privacidad", "condiciones", "pago-ok", "pago-cancelado", "404"];
 const ANCHOS = [320, 390, 1440];
 const SECCIONES = ["index.html", "encargos.html", "club.html", "empresas.html"];
 

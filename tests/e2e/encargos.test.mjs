@@ -206,14 +206,14 @@ test("la hoja es un diálogo modal: líneas editables, Escape y «Cerrar» devue
   } finally { await cerrar(); }
 });
 
-test("la hoja estima la señal cuando será obligatoria", async () => {
+test("la hoja muestra la señal cuando es obligatoria", async () => {
   const { page, cerrar } = await abrirEncargos();
   try {
     await mas(page, "milhojas").click();
     await mas(page, "milhojas").click();
     await mas(page, "milhojas").click(); // 1,5 kg = 39 €
     await bandeja(page).click();
-    assert.match(await hoja(page).locator(".hoja__senal").innerText(), /Este encargo necesitará una señal de 11,70 €/);
+    assert.match(await hoja(page).locator(".hoja__senal").innerText(), /Este encargo necesita una señal de 11,70 € \(el 30 %\) porque cuesta 30 € o más\./);
   } finally { await cerrar(); }
 });
 

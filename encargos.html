@@ -98,7 +98,25 @@
       </div>
 
       <p class="hoja__regla">Te lo guardamos hasta las 13:00 del día de recogida; después sale a la vitrina.</p>
-      <p class="hoja__senal" hidden></p>
+      <div class="hoja__senal senal" hidden>
+        <p class="senal__etiqueta mono">Señal</p>
+        <p class="senal__texto"></p>
+        <p class="senal__resto"></p>
+        <p class="senal__pie">Hasta pagarla, el encargo no queda reservado. <a href="condiciones.html" target="_blank" rel="noopener">Condiciones de venta<span class="visualmente-oculto"> (se abre en otra pestaña)</span></a></p>
+      </div>
+      <fieldset class="campo pago-eleccion" hidden>
+        <legend class="campo__etiqueta">¿Cómo quieres pagar?</legend>
+        <div class="pago-eleccion__opciones">
+          <label class="opcion opcion--pago">
+            <input type="radio" name="pago" value="recoger" checked>
+            <span class="opcion__texto"><span class="opcion__nombre">Pagar al recoger</span><span class="opcion__dir">En la tienda, el día que lo recoges.</span></span>
+          </label>
+          <label class="opcion opcion--pago">
+            <input type="radio" name="pago" value="ahora">
+            <span class="opcion__texto"><span class="opcion__nombre pago-eleccion__ahora">Pagar ahora con tarjeta</span><span class="opcion__dir">Pago seguro con Stripe.</span></span>
+          </label>
+        </div>
+      </fieldset>
       <button class="btn btn--wa hoja__enviar" type="submit">Reservar por WhatsApp</button>
       <p class="hoja__ayuda">Se abrirá WhatsApp con tu pedido ya escrito: solo tienes que darle a enviar.</p>
     </form>

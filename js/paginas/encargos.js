@@ -1,13 +1,17 @@
 // Página: encargos (maqueta B · tu bandeja).
 // Vitrina con filtros, bandeja fija abajo (guardada en localStorage) y hoja de reserva que
 // registra el encargo en la hoja de cálculo y abre WhatsApp con el mensaje ya escrito.
+// Si hay señal (o se elige pagar ahora), pasa antes por Stripe; los textos y lm-pago salen de lib/pago.js.
 import { CONFIG } from "../config.js";
-import { esc, eur, montarMarco, activarApariciones, estampar, imagen } from "../lib/dom.js";
-import { cargarDatos, enviar } from "../lib/datos.js";
+import { esc, eur, htmlImportes, montarMarco, activarApariciones, estampar, imagen } from "../lib/dom.js";
+import { cargarDatos, enviar, consultar } from "../lib/datos.js";
 import {
   calcularTotal, evaluarSenal, fechaMinima, ventanaCarta, codigoPedido, mensajeWhatsApp, normalizarMovil,
   fechaLarga, horasAntelacion,
 } from "../lib/pedido.js";
+import {
+  textoSenal, textoResto, textoPagarAhora, modoPago, etiquetaBoton, ayudaBoton, crearPago, guardarPago,
+} from "../lib/pago.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -31,6 +35,8 @@ const estado = {
   filtroElegido: false, // la persona ha tocado un filtro: no se le cambia solo
   enviando: false,      // hay una petición a la hoja en curso
   traspaso: false,      // ya se ha mandado a WhatsApp; se libera al volver o al reabrir la hoja
+  pagoPrevio: new Map(), // móvil (9 cifras) → true/false, según la API (`cliente`)
+  consultando: new Map(), // móvil → promesa de la consulta en curso
 };
 
 // ---------- Datos ----------
@@ -366,7 +372,7 @@ function pintarLineas() {
   $(".hoja__pedido").hidden = vacia;
   $(".hoja__form").hidden = vacia;
   $(".hoja__vacia").hidden = !vacia;
-  pintarSenal();
+  pintarPago();
 
   if (foco) {
     const sel = `.linea[data-id="${CSS.escape(foco.id)}"] [data-accion="${foco.accion}"]`;
@@ -376,25 +382,57 @@ function pintarLineas() {
   }
 }
 
-const MOTIVOS = {
-  personalizado: "lleva un producto personalizado",
-  importe: "es un encargo grande",
-  fecha_fuerte: "es un día de mucho trabajo en el obrador",
-  pago_previo: "lo pide la tienda",
-};
+// ---------- Señal y forma de pago ----------
 
-function senalLocal(fecha = $("#f-fecha").value, movil = "", lineas = estado.bandeja.lineas) {
-  return evaluarSenal({ lineas, fecha, movil }, estado.datos.catalogo, estado.datos.ajustes, false);
+/** Lo que dijo la API del móvil; sin respuesta (o con fallo) se supone que no (el servidor lo vuelve a mirar). */
+const pagoPrevioDe = (movil) => estado.pagoPrevio.get(normalizarMovil(movil)) === true;
+
+function senalLocal(fecha = $("#f-fecha").value, movil = $("#f-movil").value, lineas = estado.bandeja.lineas) {
+  return evaluarSenal({ lineas, fecha, movil }, estado.datos.catalogo, estado.datos.ajustes, pagoPrevioDe(movil));
 }
 
-// Estimación neutral de la señal; la Tarea 9 la sustituye por el bloque de pago.
-function pintarSenal() {
-  const el = $(".hoja__senal");
+const modoActual = () => modoPago(senalLocal(), $('input[name="pago"]:checked')?.value);
+
+/** Texto y color del botón según lo que va a pasar: WhatsApp, pagar la señal o pagar el total. */
+function actualizarBoton() {
+  const boton = $(".hoja__enviar");
+  if (boton.disabled) return; // «Enviando…»
+  const modo = modoActual();
+  boton.textContent = etiquetaBoton(modo);
+  boton.classList.toggle("btn--wa", modo === "whatsapp");
+  $(".hoja__ayuda").textContent = ayudaBoton(modo);
+}
+
+/** Bloque de la señal obligatoria o, si no la hay, la elección entre pagar al recoger y pagar ahora. */
+function pintarPago() {
+  const hay = estado.bandeja.lineas.length > 0;
   const s = senalLocal();
-  el.hidden = !s.obligatoria || !estado.bandeja.lineas.length;
-  if (el.hidden) { el.textContent = ""; return; }
-  const porque = s.motivos.map((m) => MOTIVOS[m]).filter(Boolean);
-  el.textContent = `Este encargo necesitará una señal de ${eur(s.importe)}${porque.length ? `, porque ${porque.join(" y ")}` : ""}.`;
+  const bloque = $(".senal");
+  bloque.hidden = !hay || !s.obligatoria;
+  if (!bloque.hidden) {
+    $(".senal__texto").innerHTML = htmlImportes(textoSenal(s, estado.datos.ajustes));
+    const resto = $(".senal__resto");
+    resto.innerHTML = htmlImportes(textoResto(totalLocal(), s));
+    resto.hidden = !resto.textContent;
+  }
+  $(".pago-eleccion").hidden = !hay || s.obligatoria;
+  $(".pago-eleccion__ahora").textContent = textoPagarAhora(totalLocal());
+  actualizarBoton();
+}
+
+/** Al salir del móvil: pregunta a la API si ese móvil tiene que pagar señal (4 s como mucho, sin bloquear nada). */
+function consultarCliente() {
+  const movil = normalizarMovil($("#f-movil").value);
+  pintarPago();
+  if (!movil || !CONFIG.api || estado.pagoPrevio.has(movil) || estado.consultando.has(movil)) return;
+  const promesa = consultar(CONFIG.api, { accion: "cliente", movil }, { timeoutMs: 4000 })
+    .then((r) => { if (r?.ok === true) estado.pagoPrevio.set(movil, r.pagoPrevio === true); })
+    .catch(() => { /* sin respuesta: se vuelve a preguntar la próxima vez */ })
+    .finally(() => {
+      estado.consultando.delete(movil);
+      if (normalizarMovil($("#f-movil").value) === movil) pintarPago();
+    });
+  estado.consultando.set(movil, promesa);
 }
 
 function cambiarLinea(id, accion) {
@@ -548,12 +586,20 @@ function leerFormulario(form) {
 function ponerEnviando(si) {
   const boton = $(".hoja__enviar");
   boton.disabled = si;
-  boton.textContent = si ? "Enviando…" : "Reservar por WhatsApp";
+  if (si) boton.textContent = "Enviando…";
+  else actualizarBoton();
   $("#form-encargo").setAttribute("aria-busy", String(si));
 }
 
+/** `pedido.pagarAhora` va dentro del pedido: así la huella cambia si se cambia la forma de pago. */
 function mandar(pedido) {
-  return enviar(CONFIG.api, "encargo", { ...pedido, pagarAhora: false }, { timeoutMs: 5000 });
+  return enviar(CONFIG.api, "encargo", pedido, { timeoutMs: 5000 });
+}
+
+/** Si la consulta del móvil sigue en marcha, se espera un poco (1,5 s como mucho) antes de enviar. */
+function esperarConsulta(movil) {
+  const p = estado.consultando.get(movil);
+  return p ? Promise.race([p, new Promise((r) => setTimeout(r, 1500))]) : null;
 }
 
 /**
@@ -576,6 +622,21 @@ export async function enviarEncargo(form = $("#form-encargo")) {
   estado.enviando = true;
   ponerEnviando(true);
   bloquearHoja(true);
+  const modoVisto = modoActual();
+  const espera = esperarConsulta(pedido.movil);
+  if (espera) {
+    await espera;
+    // La API acaba de decir que este móvil paga señal: se enseña antes de mandar nada.
+    if (modoVisto !== "senal" && modoActual() === "senal") {
+      bloquearHoja(false);
+      estado.enviando = false;
+      ponerEnviando(false);
+      avisoHoja(`Este encargo necesita una señal. Revisa el importe y vuelve a pulsar «${etiquetaBoton("senal")}».`, { foco: true });
+      return { ok: false, error: "senal", local: true };
+    }
+  }
+  const modo = modoActual();
+  pedido.pagarAhora = modo === "entero";
   // Un envío anterior quedó sin confirmar y el pedido ha cambiado: código nuevo.
   if (estado.bandeja.enviado && estado.bandeja.enviado !== huella(pedido)) {
     nuevoCodigo();
@@ -601,7 +662,7 @@ export async function enviarEncargo(form = $("#form-encargo")) {
   bloquearHoja(false);
   let navega = false;
   try {
-    navega = await trasRespuesta(resp, pedido);
+    navega = await trasRespuesta(resp, pedido, modo);
   } finally {
     estado.enviando = false;
     if (navega) estado.traspaso = true; // el botón sigue en «Enviando…» hasta volver
@@ -637,26 +698,119 @@ function datosMensaje(pedido, { total, senal }) {
 
 const numero = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-function irAWhatsApp(mensaje, registrado, codigo, nota = "") {
-  const url = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(mensaje)}`;
+const urlWhatsApp = (mensaje) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(mensaje)}`;
+
+/** Sustituye el formulario por el panel final: título, texto y un botón (WhatsApp o pago). */
+function mostrarHecho({ titulo, texto, href, boton, wa = true }) {
   $(".hoja__pedido").hidden = true;
   $(".hoja__form").hidden = true;
   $(".hoja__vacia").hidden = true;
   avisoHoja("");
-  $(".hoja__hecho-texto").textContent = (nota ? `${nota} ` : "") + (registrado
-    ? `Tu encargo ${codigo} está anotado. Envía el mensaje y te lo confirmamos por WhatsApp.`
-    : `No hemos podido anotarlo en la web, pero va por WhatsApp con el código ${codigo}. Envía el mensaje y te lo confirmamos.`);
-  $(".hoja__hecho-wa").href = url;
+  $(".hoja__hecho-titulo").textContent = titulo;
+  $(".hoja__hecho-texto").textContent = texto;
+  const a = $(".hoja__hecho-wa");
+  a.href = href;
+  a.textContent = boton;
+  a.classList.toggle("btn--wa", wa);
   $(".hoja__hecho").hidden = false;
   $(".hoja__hecho-titulo").focus();
+}
+
+function irAWhatsApp(mensaje, registrado, codigo, nota = "") {
+  const url = urlWhatsApp(mensaje);
+  mostrarHecho({
+    titulo: "Abriendo WhatsApp…",
+    texto: (nota ? `${nota} ` : "") + (registrado
+      ? `Tu encargo ${codigo} está anotado. Envía el mensaje y te lo confirmamos por WhatsApp.`
+      : `No hemos podido anotarlo en la web, pero va por WhatsApp con el código ${codigo}. Envía el mensaje y te lo confirmamos.`),
+    href: url,
+    boton: "Abrir WhatsApp",
+  });
   location.href = url;
 }
 
+/** La página de Stripe (https) o, en pruebas, una de este mismo sitio. Nada de javascript: ni similares. */
+function esUrlPago(u) {
+  if (typeof u !== "string") return false;
+  try {
+    const url = new URL(u);
+    return url.protocol === "https:" || url.origin === location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function almacenSesion() {
+  try { return globalThis.sessionStorage; } catch { return undefined; }
+}
+
 /**
- * Qué hacer con la respuesta del servidor. Devuelve true si la página navega.
- * Gancho para la Tarea 9: la rama de `resp.pagoUrl` (y `pagoError`) va aquí, antes de WhatsApp.
+ * Respuestas de pago (Stripe). Devuelve true si navega, false si se queda, o null si no hay nada de pago
+ * y se sigue con WhatsApp como siempre.
  */
-async function trasRespuesta(resp, pedido) {
+function trasPago(resp, pedido, modo, datos, senal) {
+  const entero = pedido.pagarAhora === true;
+  const pago = crearPago(datos, { entero, senal });
+
+  if (resp.pagado === true) { // duplicado de un encargo ya pagado
+    vaciarBandeja();
+    pintarBandeja();
+    irAWhatsApp(pago.mensaje, true, datos.codigo);
+    return true;
+  }
+
+  if (esUrlPago(resp.pagoUrl)) {
+    guardarPago(almacenSesion(), pago);
+    // La bandeja se queda hasta que pago-ok confirme el pago; si cambia algo, el próximo envío estrena código.
+    estado.bandeja.enviado = huella(pedido);
+    guardarBandeja();
+    if (modo === "whatsapp") {
+      // Se pensaba reservar sin pagar, pero el servidor pide señal: se explica y se paga solo si se pulsa.
+      mostrarHecho({
+        titulo: "Falta pagar la señal",
+        texto: `${textoSenal(senal, estado.datos.ajustes)} Tu encargo ${datos.codigo} está guardado, pero no queda reservado hasta pagarla.`,
+        href: resp.pagoUrl,
+        boton: `Pagar la señal (${eur(pago.importe)})`,
+        wa: false,
+      });
+      return false;
+    }
+    mostrarHecho({
+      titulo: "Abriendo el pago seguro…",
+      texto: `Tu encargo ${datos.codigo} está guardado. Ahora pagas ${eur(pago.importe)} con tarjeta en Stripe; después volverás aquí para enviarlo por WhatsApp.`,
+      href: resp.pagoUrl,
+      boton: "Ir a pagar",
+      wa: false,
+    });
+    location.href = resp.pagoUrl;
+    return true;
+  }
+
+  if (resp.pagoPendiente === true) {
+    avisoHoja("Ya estamos preparando el pago de este encargo. Espera un minuto y vuelve a pulsar.", { foco: true });
+    return false;
+  }
+
+  if (resp.pagoError === true || resp.pagoUrl !== undefined) { // pagoUrl inválida: como si Stripe fallase
+    // El encargo está guardado aunque Stripe haya fallado: la tienda se encarga de la señal.
+    const conSenal = !entero || senal?.obligatoria === true;
+    vaciarBandeja();
+    pintarBandeja();
+    mostrarHecho({
+      titulo: "Tu encargo está guardado",
+      texto: conSenal
+        ? "No hemos podido abrir el pago. Tu encargo está guardado; te escribimos para la señal."
+        : "No hemos podido abrir el pago. Tu encargo está guardado y puedes pagarlo al recoger.",
+      href: urlWhatsApp(entero ? mensajeWhatsApp(datos) : pago.mensajePendiente),
+      boton: "Enviar por WhatsApp",
+    });
+    return false;
+  }
+  return null;
+}
+
+/** Qué hacer con la respuesta del servidor. Devuelve true si la página navega. */
+async function trasRespuesta(resp, pedido, modo = "whatsapp") {
   // Todo sale de lo que se envió (`pedido`), no de la bandeja, que podría haber cambiado.
   const local = {
     total: calcularTotal(pedido.lineas, estado.datos.catalogo),
@@ -664,14 +818,18 @@ async function trasRespuesta(resp, pedido) {
   };
 
   if (resp.ok === true) {
-    // Tarea 9: si resp.pagoUrl → guardar {codigo, mensaje} en sessionStorage["lm-pago"] y navegar a pagoUrl.
     const total = resp.demo ? local.total : numero(resp.total) ?? local.total;
     const senal = !resp.demo && resp.senal && typeof resp.senal === "object" ? resp.senal : local.senal;
     const codigo = typeof resp.codigo === "string" && /^R-\d{4}$/.test(resp.codigo) ? resp.codigo : pedido.codigo;
-    const mensaje = mensajeWhatsApp(datosMensaje({ ...pedido, codigo }, { total, senal }));
+    const datos = datosMensaje({ ...pedido, codigo }, { total, senal });
+    if (typeof resp.quedan === "number") estado.datos.quedan = resp.quedan;
+    if (!resp.demo) {
+      const r = trasPago(resp, pedido, modo, datos, senal);
+      if (r !== null) return r;
+    }
+    const mensaje = mensajeWhatsApp(datos);
     const nota = resp.duplicado && Math.abs(total - local.total) > 0.01
       ? "Ya teníamos un encargo con este código; te mostramos el que registramos." : "";
-    if (typeof resp.quedan === "number") estado.datos.quedan = resp.quedan;
     vaciarBandeja();
     pintarBandeja();
     irAWhatsApp(mensaje, true, codigo, nota);
@@ -787,7 +945,10 @@ function conectar() {
     const b = e.target.closest("button[data-accion]");
     if (b && !b.disabled) cambiarLinea(b.closest(".linea").dataset.id, b.dataset.accion);
   });
-  $("#f-fecha").addEventListener("change", pintarSenal);
+  $("#f-fecha").addEventListener("change", pintarPago);
+  $("#f-movil").addEventListener("change", consultarCliente);
+  $("#f-movil").addEventListener("blur", consultarCliente);
+  $(".pago-eleccion").addEventListener("change", actualizarBoton);
 
   const form = $("#form-encargo");
   form.addEventListener("submit", (e) => {

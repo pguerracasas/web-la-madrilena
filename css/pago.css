@@ -1,0 +1,68 @@
+/* ============================================================
+   La Madrileña · Vuelta de Stripe (pago-ok y pago-cancelado)
+   Una tarjeta de papel centrada, con el sello estampado si el pago ha llegado.
+   ============================================================ */
+
+.pago-pagina { padding-block: clamp(1.75rem, 6vw, 4.5rem) clamp(2.5rem, 7vw, 5rem); }
+
+.pago {
+  position: relative;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: clamp(1.6rem, 5vw, 2.6rem) clamp(1.25rem, 5vw, 2.6rem) clamp(1.5rem, 4vw, 2.2rem);
+  background: var(--papel) var(--grano);
+  overflow: hidden;
+}
+/* Filete de papel de pastelería en el borde superior */
+.pago::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--rojo) 0 14px, transparent 14px 22px);
+  opacity: .85;
+}
+.pago [hidden] { display: none !important; }
+
+.pago__sello {
+  float: right;
+  width: 6.4rem;
+  margin: -.25rem -.25rem .75rem 1rem;
+  font-size: .8rem; /* 14,4 px: decorativo, pero legible */
+  shape-outside: circle(50%);
+}
+.pago__etiqueta { margin: 0 0 .9rem; }
+.pago[data-estado="pagado"] .pago__etiqueta { color: var(--rojo-osc); }
+
+.pago__titulo {
+  margin: 0 0 1rem;
+  font-size: clamp(2.4rem, 1.9rem + 2.4vw, 3.6rem);
+  line-height: 1;
+}
+.pago__titulo:focus { outline: none; }
+.pago[data-estado="pagado"] .pago__titulo { color: var(--rojo); font-style: italic; }
+.pago[data-estado="comprobando"] .pago__titulo { color: var(--suave); }
+
+.pago__texto { margin: 0 0 1rem; font-size: 1.05rem; line-height: 1.55; }
+.pago__nota { margin: 0 0 1rem; color: var(--suave); }
+
+.pago__acciones { clear: both; display: grid; gap: .7rem; margin: 1.5rem 0 1.4rem; }
+.pago__acciones .btn { width: 100%; }
+.pago__acciones:not(:has(> :not([hidden]))) { display: none; }
+
+.pago__regla {
+  margin: 0;
+  padding: .85rem 1rem;
+  border-left: 4px solid var(--rojo);
+  border-radius: 10px;
+  background: var(--crema);
+  font-size: .95rem;
+}
+
+.pago__volver { margin: 1.25rem 0 0; text-align: center; }
+.pago__volver a { display: inline-block; padding: .6rem .5rem; font-weight: 500; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pago { animation: pago-entra .45s cubic-bezier(.2, .8, .2, 1); }
+}
+@keyframes pago-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pago sin terminar · La Madrileña</title>
+  <meta name="description" content="Has salido del pago de tu encargo en La Madrileña sin terminarlo.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f6efe4">
+  <link rel="icon" href="images/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pago.css">
+  <script type="module" src="js/paginas/pago.js"></script>
+</head>
+<body>
+  <main id="contenido" class="pago-pagina" data-pago="cancelado">
+    <div class="contenedor">
+      <article class="pago tarjeta" data-estado="cancelado">
+        <p class="pago__etiqueta mono">Pago sin terminar</p>
+        <h1 class="pago__titulo">No se ha cobrado nada</h1>
+        <p class="pago__texto">Has salido de la página de pago antes de terminar. Tu bandeja sigue guardada, tal y como la dejaste.</p>
+        <p class="pago__nota">Si tu encargo necesita señal, no queda reservado hasta pagarla. Puedes volver a intentarlo o escribirnos y lo vemos contigo.</p>
+        <div class="pago__acciones">
+          <a class="btn" href="encargos.html">Volver a mi bandeja</a>
+          <a class="btn btn--wa pago__wa" href="https://wa.me/">Escribirnos por WhatsApp</a>
+        </div>
+      </article>
+      <p class="pago__volver"><a href="index.html">Volver al inicio</a></p>
+    </div>
+  </main>
+</body>
+</html>

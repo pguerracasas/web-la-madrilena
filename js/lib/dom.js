@@ -6,6 +6,11 @@ export { eur } from "./pedido.js";
 
 const ENTIDADES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
+/** Escapa texto y no deja que un importe se parta entre líneas ("10,50" arriba y "€" abajo). */
+export function htmlImportes(texto) {
+  return esc(texto).replace(/(\d[\d.]*,\d{2}) €/g, '<span class="importe">$1 €</span>');
+}
+
 /** Escapa texto para meterlo en HTML (contenido o atributos). */
 export function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ENTIDADES[c]);

@@ -354,14 +354,36 @@ html:has(.hoja[open]) { overflow: hidden; }
   background: var(--crema);
   font-size: .9rem;
 }
-.hoja__senal {
-  margin: 0 0 1rem;
-  padding: .8rem 1rem;
-  border: 1.5px dashed var(--borde);
-  border-radius: 10px;
-  font-size: .9rem;
+/* Señal obligatoria: tarjeta con borde de sello, importe claro y el enlace a las condiciones. */
+.senal {
+  position: relative;
+  margin: 0 0 1.1rem;
+  padding: 1rem 1.1rem 1.05rem;
+  border: 2px solid var(--rojo);
+  border-radius: var(--radio-s);
+  background: var(--rojo-tenue);
+  box-shadow: inset 0 0 0 4px var(--papel), inset 0 0 0 5px rgba(200, 16, 46, .35);
 }
-.hoja__senal[hidden] { display: none; }
+.senal[hidden], .senal__resto[hidden], .pago-eleccion[hidden] { display: none; }
+.senal__etiqueta { margin: 0 0 .35rem; color: var(--rojo-osc); }
+.senal__texto { margin: 0 0 .4rem; font-weight: 600; line-height: 1.45; }
+.senal__resto { margin: 0 0 .4rem; }
+.senal__pie { margin: 0; font-size: .9rem; color: var(--suave); }
+.senal__pie a {
+  display: inline-block;
+  padding-block: .55rem; /* zona táctil de 48 px */
+  color: var(--rojo-osc);
+  font-weight: 600;
+}
+
+/* Pagar al recoger / pagar ahora */
+.pago-eleccion { margin: 0 0 1.1rem; padding: 0; border: 0; min-width: 0; }
+.pago-eleccion legend { padding: 0; margin-bottom: .4rem; }
+.pago-eleccion__opciones { display: grid; gap: .6rem; }
+.opcion--pago { min-height: 4.25rem; }
+@media (min-width: 480px) {
+  .pago-eleccion__opciones { grid-template-columns: 1fr 1fr; }
+}
 .hoja__aviso {
   margin: 0 0 1rem;
   padding: .8rem 1rem;

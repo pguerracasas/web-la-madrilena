@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pago de tu encargo · La Madrileña</title>
+  <meta name="description" content="Confirmación del pago de tu encargo en La Madrileña.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f6efe4">
+  <link rel="icon" href="images/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/pago.css">
+  <script type="module" src="js/paginas/pago.js"></script>
+</head>
+<body>
+  <main id="contenido" class="pago-pagina" data-pago="ok">
+    <div class="contenedor">
+      <article class="pago tarjeta" data-estado="comprobando">
+        <div class="pago__sello sello" aria-hidden="true" hidden>Pagado<br>con<br>tarjeta</div>
+        <p class="pago__etiqueta mono">Tu encargo</p>
+        <h1 class="pago__titulo" tabindex="-1">Comprobando tu pago…</h1>
+        <p class="pago__texto" role="status">Un momento: estamos preguntando a Stripe si el pago ha llegado.</p>
+        <div class="pago__acciones">
+          <a class="btn btn--wa pago__wa" href="#" hidden>Enviar el encargo por WhatsApp</a>
+          <button class="btn btn--sec pago__otra" type="button" hidden>Volver a comprobar</button>
+        </div>
+        <p class="pago__regla">Te lo guardamos hasta las 13:00 del día de recogida; después sale a la vitrina.</p>
+      </article>
+      <p class="pago__volver"><a href="index.html">Volver al inicio</a></p>
+    </div>
+  </main>
+</body>
+</html>

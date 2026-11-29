@@ -103,14 +103,20 @@ function cantidadTexto(l) {
   return `${l.cantidad} ${l.unidad}`;
 }
 
-/** Mensaje del pedido. Con `noRegistrado`, avisa de que la hoja no lo confirmó. */
+/**
+ * Mensaje del pedido. Con `noRegistrado`, avisa de que la hoja no lo confirmó.
+ * `p.pagoTotal = {pagado, importe}` sustituye la línea de la señal cuando se paga el total con tarjeta.
+ */
 export function mensajeWhatsApp(p, { noRegistrado = false } = {}) {
   const out = [`Hola, soy ${p.nombre}. Este es mi pedido ${p.codigo}${noRegistrado ? " (no registrado en la web)" : ""}:`, ""];
   for (const l of p.lineas) out.push(`• ${cantidadTexto(l)} ${l.nombre}`);
   out.push("", `Tienda: ${p.tienda}`, `Recogida: ${fechaLarga(p.fecha)}`, `Nombre: ${p.nombre}`);
   if (p.notas) out.push(`Notas: ${p.notas}`);
   out.push(`Total: ${eur(p.total)}`);
-  if (p.senal?.obligatoria) {
+  if (p.pagoTotal) {
+    // Pago del total con tarjeta (sin señal obligatoria): se dice lo pagado o lo pendiente.
+    out.push(`${p.pagoTotal.pagado ? "Pagado con tarjeta" : "Pago con tarjeta pendiente"}: ${eur(p.pagoTotal.importe)}`);
+  } else if (p.senal?.obligatoria) {
     out.push(`${p.senal.pagada ? "Señal pagada" : "Señal pendiente"}: ${eur(p.senal.importe)}`);
   }
   out.push("", "Te lo guardamos hasta las 13:00 del día de recogida; después sale a la vitrina.");

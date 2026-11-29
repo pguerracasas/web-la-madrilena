@@ -50,6 +50,41 @@ export function estadoTienda(horario, ahora) {
   return { abierto: false, texto: "Cerrado" };
 }
 
+/** Minutos que faltan para que abra la tienda (Infinity si no abre en la semana). */
+function minutosHastaAbrir(horario, ahora) {
+  const t = horaMadrid(ahora);
+  const ya = t.h * 60 + t.min;
+  for (let i = 0; i <= 7; i++) {
+    const d = (t.diaSemana + i) % 7;
+    const ini = tramosDe(horario, d).map(([a]) => aMin(a)).find((m) => i > 0 || m > ya);
+    if (ini !== undefined) return i * 1440 + ini - ya;
+  }
+  return Infinity;
+}
+
+/**
+ * Estado de conjunto de las tiendas: la abierta que más tarde cierra o, si todas están cerradas,
+ * la que antes abre. Con `preferida` (la tienda del QR) se habla de esa tienda.
+ * → { abierto, tienda, detalle: "hasta las 21:00" | "abre el lunes a las 8:00" | "" } o null.
+ */
+export function resumenTiendas(tiendas, ahora, preferida = "") {
+  const estados = (tiendas ?? []).map((tienda) => {
+    const e = estadoTienda(tienda.horario, ahora);
+    return { abierto: e.abierto, tienda, detalle: e.texto.replace(/^(Abierto|Cerrado)\s*·?\s*/, "") };
+  });
+  if (!estados.length) return null;
+  const elegida = estados.find((x) => x.tienda.id === preferida);
+  if (elegida) return elegida;
+  const abiertas = estados.filter((x) => x.abierto);
+  if (abiertas.length) {
+    const cierre = (x) => aMin((x.detalle.match(/\d{1,2}:\d{2}/) || ["0:00"])[0]);
+    return abiertas.reduce((a, b) => (cierre(b) > cierre(a) ? b : a));
+  }
+  return estados
+    .map((x) => ({ x, falta: minutosHastaAbrir(x.tienda.horario, ahora) }))
+    .reduce((a, b) => (b.falta < a.falta ? b : a)).x;
+}
+
 export function proximaHornada(hornadas, ahora) {
   const t = horaMadrid(ahora);
   const nowMin = t.h * 60 + t.min;

@@ -1,0 +1,241 @@
+/* ============================================================
+   La Madrileña · Club 1874 (maqueta C · el pasaporte)
+   Franja roja en vivo, portada con el pasaporte, alta y tarjeta de bienvenida.
+   El pasaporte y los sellos comunes están en base.css.
+   ============================================================ */
+
+/* ---------- Franja roja con el estado de las tiendas ---------- */
+.franja {
+  display: flex;
+  align-items: center;
+  gap: .35rem 1rem;
+  margin: 0;
+  padding: .6rem var(--hueco-lateral);
+  background: var(--rojo);
+  color: #fff;
+  font-size: .8rem; /* 14,4 px: es información */
+  letter-spacing: .06em;
+  line-height: 1.35;
+}
+.franja__estado { display: inline-flex; align-items: center; gap: .6rem; min-width: 0; }
+.franja__estado .punto {
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .28);
+  animation: latido-blanco 2.4s ease-in-out infinite;
+}
+.franja__estado .punto--cerrado { background: rgba(255, 255, 255, .55); box-shadow: none; animation: none; }
+.franja__ciudad { margin-left: auto; flex: none; }
+@keyframes latido-blanco {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(255, 255, 255, .3); }
+  50% { box-shadow: 0 0 0 6px rgba(255, 255, 255, .06); }
+}
+@media (max-width: 479px) {
+  .franja__ciudad { display: none; }
+}
+
+/* ---------- Portada: el pasaporte ---------- */
+.socio {
+  padding-block: clamp(1.75rem, 5vw, 3.5rem) clamp(3rem, 7vw, 5rem);
+  text-align: center;
+}
+.socio__marca { display: grid; justify-items: center; gap: .7rem; }
+.socio__logo { width: clamp(9rem, 36vw, 12.5rem); height: auto; }
+.socio__linea {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .9rem;
+  width: min(100%, 26rem);
+  margin: 0;
+  letter-spacing: .12em;
+}
+.socio__linea::before, .socio__linea::after { content: ""; flex: 1; height: 1px; background: var(--linea); }
+
+.socio h1 {
+  margin: clamp(1.25rem, 4vw, 2rem) auto .5em;
+  font-size: clamp(2.2rem, 1rem + 6.4vw, 5.4rem);
+  line-height: .96;
+}
+.socio h1:focus { outline: none; }
+.socio__entrada { margin: 0 auto clamp(1.5rem, 4vw, 2.25rem); max-width: 30em; }
+
+.socio .pasaporte { text-align: left; }
+.socio__cta { max-width: 30rem; margin: clamp(1.25rem, 4vw, 1.75rem) auto 0; }
+.socio__cta .btn { width: 100%; min-height: 3.6rem; font-size: 1.1rem; }
+
+/* Sellos que se tocan */
+.club__sellos button.sello {
+  margin: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease;
+}
+.club__sellos button.sello--vacio:hover { border-color: var(--borde); color: var(--tinta); }
+.club__sellos button.sello:not(.sello--vacio):hover { background: var(--rojo-tenue); }
+.club__sellos .sello--vacio[aria-expanded="true"] {
+  border-style: solid;
+  border-color: var(--tinta);
+  background: var(--crema);
+  color: var(--tinta);
+}
+.club__sellos .sello:not(.sello--vacio)[aria-expanded="true"] { box-shadow: 0 0 0 5px rgba(200, 16, 46, .16); }
+
+/* Ficha de la especialidad, debajo de los sellos */
+.pasaporte__ficha {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .3rem 1rem;
+  align-items: start;
+  margin: .25rem 0 1rem;
+  padding: 1rem 1rem 1.1rem 1.2rem;
+  border: 1px solid var(--linea);
+  border-left: 4px solid var(--rojo);
+  border-radius: var(--radio-s);
+  background: var(--papel);
+  animation: ficha-entra .25s cubic-bezier(.2, .8, .2, 1);
+}
+.pasaporte__ficha[hidden] { display: none; }
+.pasaporte__ficha-nombre { grid-column: 1; align-self: center; margin: 0; font: 400 clamp(1.6rem, 1.4rem + .8vw, 1.9rem)/1.1 var(--serif); }
+.pasaporte__ficha-texto { grid-column: 1 / -1; margin: 0; }
+.pasaporte__ficha-cerrar {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 48px;
+  min-height: 48px;
+  padding: .3rem 1rem;
+  border: 1.5px solid var(--tinta);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tinta);
+  font: 600 .9rem/1 var(--sans);
+  cursor: pointer;
+}
+.pasaporte__ficha-cerrar:hover { background: var(--tinta); color: var(--crema); }
+@keyframes ficha-entra {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Alta ---------- */
+.alta { padding-bottom: clamp(3.5rem, 8vw, 6rem); scroll-margin-top: calc(var(--alto-cabecera) + .5rem); }
+.alta__caja {
+  max-width: 38rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4.5vw, 2.5rem);
+  background: var(--papel) var(--grano);
+  border: 1.5px solid var(--linea);
+  border-radius: 26px;
+  box-shadow: 0 18px 40px rgba(31, 23, 18, .07);
+}
+.alta__cabeza { margin-bottom: 1.5rem; }
+.alta__etiqueta { margin: 0 0 .6rem; color: var(--rojo); }
+.alta__cabeza h2 { margin: 0 0 .3em; }
+.alta__entrada { margin: 0; color: var(--suave); }
+
+.alta__form .campo { margin-bottom: 1.15rem; }
+.alta__form fieldset.campo { margin-inline: 0; padding: 0; border: 0; min-width: 0; }
+.alta__form fieldset.campo legend { padding: 0; margin-bottom: .45rem; }
+.alta__form .campo__error { margin: 0; }
+.alta__pareja { display: grid; gap: 0 1rem; }
+@media (min-width: 520px) {
+  .alta__pareja { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.alta__form input[type="date"] { min-width: 0; }
+
+.alta__opciones { display: grid; gap: .6rem; }
+@media (min-width: 440px) {
+  .alta__opciones { grid-template-columns: 1fr 1fr; }
+}
+.opcion--grande { min-height: 4.4rem; }
+
+.alta__casillas { gap: .6rem; }
+.alta__casillas > .opcion--casilla { align-items: flex-start; font-weight: 400; line-height: 1.45; }
+.opcion--casilla input { margin-top: .12rem; }
+.opcion--casilla a { color: var(--rojo); font-weight: 600; }
+.opcion--casilla:has([aria-invalid="true"]) { border-color: var(--rojo); background: var(--rojo-tenue); }
+
+.alta__aviso { margin: 0 0 1rem; font-weight: 500; }
+.alta__aviso:focus { outline: none; box-shadow: var(--sombra), inset 0 0 0 2px var(--rojo); }
+.alta__enviar { width: 100%; min-height: 3.6rem; margin-top: .4rem; font-size: 1.15rem; }
+.alta__legal { margin: .9rem 0 0; text-align: center; color: var(--suave); font-size: .9rem; }
+
+/* ---------- Tarjeta de bienvenida (a pantalla completa) ---------- */
+dialog.bienvenida {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 4.25rem var(--hueco-lateral) calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  border: 0;
+  background: var(--rojo) var(--grano);
+  color: var(--tinta);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+dialog.bienvenida[open] { display: flex; flex-direction: column; }
+dialog.bienvenida::backdrop { background: var(--rojo); }
+.bienvenida__carnet {
+  position: relative;
+  width: min(100%, 30rem);
+  margin: auto;
+  padding: 4.1rem clamp(1.25rem, 5vw, 2rem) clamp(1.25rem, 5vw, 1.75rem);
+  background: var(--papel) var(--grano);
+  border-radius: 26px;
+  box-shadow: 0 30px 70px rgba(60, 0, 10, .35);
+  text-align: center;
+}
+.bienvenida__sello {
+  position: absolute;
+  top: -3.1rem;
+  left: 50%;
+  width: 6.6rem;
+  margin-left: -3.3rem;
+  background: var(--papel);
+  font-size: .95rem;
+  line-height: 1.1;
+  box-shadow: 0 0 0 6px var(--papel);
+}
+.bienvenida__etiqueta { margin: 0 0 .75rem; color: var(--rojo); }
+.bienvenida__titulo {
+  margin: 0 0 1.25rem;
+  font-size: clamp(2rem, 1.3rem + 3vw, 2.75rem);
+  line-height: 1.02;
+}
+.bienvenida__titulo:focus { outline: none; }
+.bienvenida__titulo:focus-visible { outline: 3px solid var(--tinta); outline-offset: 4px; border-radius: 4px; }
+
+.bienvenida__datos { display: grid; gap: .9rem; margin: 0 0 1.25rem; }
+.bienvenida__datos:empty { display: none; }
+.bienvenida__dato { display: grid; gap: .15rem; }
+.bienvenida__dato dt { font: 500 .8rem/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--suave); }
+.bienvenida__dato dd { margin: 0; font: 500 1.15rem/1.3 var(--mono); letter-spacing: .03em; }
+.bienvenida__dato:first-child:has(.bienvenida__numero) {
+  padding-block: .9rem 1rem;
+  border-block: 1.5px dashed #cbb89c;
+}
+.bienvenida__dato .bienvenida__numero {
+  color: var(--rojo);
+  font-size: clamp(2rem, 1rem + 6vw, 3.2rem);
+  line-height: 1.05;
+  white-space: nowrap;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+}
+.bienvenida__canita {
+  margin: 0 0 .75rem;
+  padding: .9rem 1rem;
+  border-radius: var(--radio-s);
+  background: var(--rojo-tenue);
+  font: 400 clamp(1.45rem, 1.25rem + 1vw, 1.75rem)/1.15 var(--serif);
+  color: var(--tinta);
+}
+.bienvenida__canita[hidden] { display: none; }
+.bienvenida__texto { margin: 0; color: var(--suave); }
+.bienvenida__demo { margin: .6rem 0 0; font: 500 .8rem/1.4 var(--mono); letter-spacing: .06em; color: var(--suave); }
+.bienvenida__demo[hidden] { display: none; }
+.bienvenida__acciones { display: grid; gap: .6rem; margin-top: 1.5rem; }
+.bienvenida__acciones .btn { width: 100%; }

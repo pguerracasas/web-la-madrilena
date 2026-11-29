@@ -53,3 +53,29 @@ test("proximaHornada ya pasada -> null", () => {
 test("proximaHornada fuera de la hora -> null", () => {
   assert.equal(proximaHornada(hornadas, new Date("2027-01-08T08:00:00Z")), null);
 });
+
+// ---------- resumenTiendas: el estado de conjunto de la franja y la portada ----------
+import { resumenTiendas } from "../../js/lib/horario.js";
+
+const tiendasPrueba = [
+  { id: "churruca", nombre: "Churruca", horario: { 1: [["08:00", "14:00"]] } },
+  { id: "rosalia", nombre: "Rosalía de Castro", horario: { 1: [["09:00", "21:00"]], 2: [["08:30", "14:00"]] } },
+];
+test("resumenTiendas elige la tienda abierta que más tarde cierra", () => {
+  assert.deepEqual(resumenTiendas(tiendasPrueba, new Date("2027-01-11T09:00:00Z")),
+    { abierto: true, tienda: tiendasPrueba[1], detalle: "hasta las 21:00" });
+});
+test("resumenTiendas, con todo cerrado, dice cuál abre antes", () => {
+  const r = resumenTiendas(tiendasPrueba, new Date("2027-01-11T21:00:00Z"));
+  assert.equal(r.abierto, false);
+  assert.equal(r.tienda.id, "rosalia");
+  assert.equal(r.detalle, "abre el martes a las 8:30");
+});
+test("resumenTiendas con tienda preferida (la del QR) habla de esa tienda", () => {
+  const r = resumenTiendas(tiendasPrueba, new Date("2027-01-11T09:00:00Z"), "churruca");
+  assert.deepEqual(r, { abierto: true, tienda: tiendasPrueba[0], detalle: "hasta las 14:00" });
+  assert.equal(resumenTiendas(tiendasPrueba, new Date("2027-01-11T09:00:00Z"), "<x>").tienda.id, "rosalia");
+});
+test("resumenTiendas sin tiendas devuelve null", () => {
+  assert.equal(resumenTiendas([], new Date()), null);
+});

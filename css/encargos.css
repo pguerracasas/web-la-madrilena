@@ -333,14 +333,10 @@ html:has(.hoja[open]) { overflow: hidden; }
 .hoja__form .campo { margin-bottom: 1.1rem; }
 .hoja__form .campo__error[hidden] { display: none; }
 .campo__error { margin: 0; }
-.campo__opcional { font-weight: 400; color: var(--suave); }
 .hoja__tiendas { margin: 0 0 1.1rem; padding: 0; border: 0; min-width: 0; }
 .hoja__tiendas legend { padding: 0; margin-bottom: .4rem; }
 .hoja__opciones { display: grid; gap: .6rem; }
 .opcion--tienda { min-height: 4.25rem; }
-.opcion__texto { display: grid; line-height: 1.25; }
-.opcion__nombre { font-weight: 600; }
-.opcion__dir { color: var(--suave); font-size: .85rem; }
 .hoja__tiendas:has([aria-invalid="true"]) .opcion { border-color: var(--rojo); background: var(--rojo-tenue); }
 @media (min-width: 480px) {
   .hoja__opciones { grid-template-columns: 1fr 1fr; }

@@ -4,7 +4,8 @@
 import { CONFIG } from "../config.js";
 import { esc, eur, montarMarco, activarApariciones, imagen } from "../lib/dom.js";
 import { cargarDatos } from "../lib/datos.js";
-import { estadoTienda, proximaHornada, horaMadrid } from "../lib/horario.js";
+import { estadoTienda, proximaHornada, resumenTiendas } from "../lib/horario.js";
+import { htmlSellos } from "../lib/pasaporte.js";
 import { ventanaCarta } from "../lib/pedido.js";
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -37,39 +38,18 @@ const precio = (p) => (Number.isFinite(Number(p.precio)) && p.precio !== null &&
 
 const aMin = (hhmm) => { const [h, m] = String(hhmm).split(":").map(Number); return h * 60 + m; };
 
-/** Minutos que faltan para que abra la tienda (Infinity si no abre en la semana). */
-function minutosHastaAbrir(horario, ahora) {
-  const t = horaMadrid(ahora);
-  const ya = t.h * 60 + t.min;
-  for (let i = 0; i <= 7; i++) {
-    const d = (t.diaSemana + i) % 7;
-    const tramos = (horario?.[d] ?? horario?.[String(d)] ?? []).map(([ini]) => aMin(ini)).sort((a, b) => a - b);
-    const ini = tramos.find((m) => i > 0 || m > ya);
-    if (ini !== undefined) return i * 1440 + ini - ya;
-  }
-  return Infinity;
-}
-
 /** "Abierto ahora · Churruca hasta las 21:00" o la tienda que antes abre. */
 export function pintarEstado(ahora = new Date()) {
   const caja = $(".portada__estado");
   if (!caja) return;
-  const estados = CONFIG.tiendas.map((t) => ({ t, e: estadoTienda(t.horario, ahora) }));
-  if (!estados.length) { caja.textContent = ""; return; }
-  const abiertas = estados.filter((x) => x.e.abierto);
-  if (abiertas.length) {
-    const hasta = (x) => x.e.texto.replace(/^Abierto\s*·\s*/, "");
-    const cierre = (x) => aMin((hasta(x).match(/\d{1,2}:\d{2}/) || ["0:00"])[0]);
-    const elegida = abiertas.reduce((a, b) => (cierre(b) > cierre(a) ? b : a));
-    caja.innerHTML = `<span class="punto" aria-hidden="true"></span>Abierto ahora<br> ${esc(elegida.t.nombre)} ${esc(hasta(elegida))}`;
+  const r = resumenTiendas(CONFIG.tiendas, ahora);
+  if (!r) { caja.textContent = ""; return; }
+  if (r.abierto) {
+    caja.innerHTML = `<span class="punto" aria-hidden="true"></span>Abierto ahora<br> ${esc(r.tienda.nombre)} ${esc(r.detalle)}`;
     return;
   }
-  const proxima = estados
-    .map((x) => ({ ...x, falta: minutosHastaAbrir(x.t.horario, ahora) }))
-    .reduce((a, b) => (b.falta < a.falta ? b : a));
-  const cuando = proxima.e.texto.replace(/^Cerrado\s*·?\s*/, "");
   caja.innerHTML = `<span class="punto punto--cerrado" aria-hidden="true"></span>Cerrado ahora`
-    + (cuando ? `<br> ${esc(proxima.t.nombre)} ${esc(cuando)}` : "");
+    + (r.detalle ? `<br> ${esc(r.tienda.nombre)} ${esc(r.detalle)}` : "");
 }
 
 /** Píldora "En el horno" (solo si hay una hornada en la próxima hora). */
@@ -136,9 +116,7 @@ function pintarCarta(d, ahora) {
 // ---------- Club ----------
 
 function pintarSellos(especialidades) {
-  $(".club__sellos").innerHTML = especialidades.slice(0, 8).map((e, i) => (i < 2
-    ? `<li><span class="sello" aria-label="${esc(e.nombre)}: sello de ejemplo">${esc(e.nombre)}</span></li>`
-    : `<li><span class="sello sello--vacio">${esc(e.nombre)}</span></li>`)).join("");
+  $(".club__sellos").innerHTML = htmlSellos(especialidades);
 }
 
 // ---------- Tiendas ----------

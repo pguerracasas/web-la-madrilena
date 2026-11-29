@@ -26,12 +26,12 @@ export const CONFIG = {
 
   tiendas: [
     {
-      id: "churruca", nombre: "Churruca", direccion: "Rúa Churruca, 5 · Vigo",
+      id: "churruca", nombre: "Churruca", corto: "Churruca", direccion: "Rúa Churruca, 5 · Vigo",
       mapa: maps("La Madrileña, Rúa Churruca 5, Vigo"), resenas: "",
       horario: copiaHorario(), // PENDIENTE
     },
     {
-      id: "rosalia", nombre: "Rosalía de Castro", direccion: "Rúa Rosalía de Castro, 54 · Vigo",
+      id: "rosalia", nombre: "Rosalía de Castro", corto: "Rosalía", direccion: "Rúa Rosalía de Castro, 54 · Vigo",
       mapa: maps("La Madrileña, Rúa Rosalía de Castro 54, Vigo"), resenas: "",
       horario: copiaHorario(), // PENDIENTE
     },
@@ -70,16 +70,17 @@ export const CONFIG = {
       senal_minimo: 30,
       fechas_fuertes: ["2027-03-19", "2027-05-02", "2027-11-01", "2027-12-24", "2027-12-31", "2028-01-05"],
     },
-    // PENDIENTE: revisar descripciones con el gerente
+    // PENDIENTE: revisar descripciones con el gerente.
+    // El id coincide con la foto de images/productos/ (ver images/README.md).
     especialidades: [
-      { nombre: "Milhojas", descripcion: "Hojaldre crujiente, crema y azúcar glas." },
-      { nombre: "Cañitas", descripcion: "Hojaldre relleno de crema pastelera." },
-      { nombre: "Empanada", descripcion: "Masa fina y relleno jugoso, a la gallega." },
-      { nombre: "Bica", descripcion: "Bizcocho esponjoso de siempre." },
-      { nombre: "Roscón", descripcion: "Roscón artesano de temporada." },
-      { nombre: "Palmera", descripcion: "Hojaldre caramelizado." },
-      { nombre: "Tarta de Santiago", descripcion: "Almendra, huevo y limón." },
-      { nombre: "Pan de maíz", descripcion: "Pan de corteza crujiente y miga densa." },
+      { id: "milhojas", nombre: "Milhojas", descripcion: "Hojaldre crujiente, crema y azúcar glas." },
+      { id: "canitas", nombre: "Cañitas", descripcion: "Hojaldre relleno de crema pastelera." },
+      { id: "empanada", nombre: "Empanada", descripcion: "Masa fina y relleno jugoso, a la gallega." },
+      { id: "bica", nombre: "Bica", descripcion: "Bizcocho esponjoso de siempre." },
+      { id: "roscon", nombre: "Roscón", descripcion: "Roscón artesano de temporada." },
+      { id: "palmera", nombre: "Palmera", descripcion: "Hojaldre caramelizado." },
+      { id: "tarta-santiago", nombre: "Tarta de Santiago", descripcion: "Almendra, huevo y limón." },
+      { id: "pan-maiz", nombre: "Pan de maíz", descripcion: "Pan de corteza crujiente y miga densa." },
     ],
   },
 };

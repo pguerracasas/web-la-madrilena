@@ -2,23 +2,132 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Club 1874 · La Madrileña</title>
-  <meta name="description" content="Hazte socio del Club 1874 de La Madrileña: sellos, regalos y el pasaporte de las 8 especialidades.">
-  <meta name="theme-color" content="#f6efe4">
+  <meta name="description" content="Hazte socio del Club 1874 de La Madrileña: el pasaporte de las 8 especialidades, gratis, y la primera cañita de regalo.">
+  <meta name="theme-color" content="#c8102e">
   <link rel="icon" href="images/icono.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Instrument+Serif:ital@0;1&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
   <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/club.css">
   <script type="module" src="js/paginas/club.js"></script>
 </head>
 <body>
+  <p class="franja mono"><span class="franja__estado"></span><span class="franja__ciudad">Vigo</span></p>
+
   <main id="contenido">
-    <section class="intro contenedor">
-      <p class="mono">Club 1874 · Desde 1874</p>
-      <h1>8 especialidades.<br> Un <i>pasaporte</i>.</h1>
+    <!-- Portada: el pasaporte -->
+    <section class="socio contenedor" aria-labelledby="titular">
+      <div class="socio__marca">
+        <img class="socio__logo" src="images/logo-rojo.png" alt="" width="978" height="403">
+        <p class="socio__linea mono">Club 1874 · Desde 1874</p>
+      </div>
+      <h1 id="titular" tabindex="-1">8 especialidades.<br> Un <i>pasaporte</i>.</h1>
+      <p class="lead socio__entrada">Prueba la casa entera y ve sellando tu pasaporte en el mostrador. Hacerte socio es gratis, y la primera cañita la ponemos nosotros.</p>
+
+      <div class="pasaporte">
+        <div class="pasaporte__cabeza">
+          <h2 class="pasaporte__titulo">Pasaporte 1874</h2>
+          <p class="mono pasaporte__cuenta">2 de 8</p>
+        </div>
+        <ul class="club__sellos" aria-label="Las 8 especialidades. Toca una para conocerla"></ul>
+        <div class="pasaporte__avisos" aria-live="polite">
+          <div class="pasaporte__ficha" id="ficha-sello" hidden>
+            <p class="pasaporte__ficha-nombre"></p>
+            <p class="pasaporte__ficha-texto"></p>
+            <button class="pasaporte__ficha-cerrar" type="button">Cerrar</button>
+          </div>
+        </div>
+        <p class="pasaporte__nota">Así se ve con dos sellos. Toca una especialidad para conocerla.</p>
+      </div>
+
+      <p class="socio__cta"><a class="btn" href="#alta">Conseguir mi pasaporte gratis</a></p>
+    </section>
+
+    <!-- Alta -->
+    <section class="alta contenedor" id="alta" aria-labelledby="alta-titulo">
+      <div class="alta__caja">
+        <header class="alta__cabeza">
+          <p class="mono alta__etiqueta">Club 1874 · gratis</p>
+          <h2 id="alta-titulo">Hazte <i>socio</i>.</h2>
+          <p class="alta__entrada">Cuatro datos y listo. Al terminar, enseña la pantalla en el mostrador.</p>
+        </header>
+
+        <form id="form-socio" class="alta__form" novalidate>
+          <div class="campo">
+            <label for="s-nombre">Nombre</label>
+            <input id="s-nombre" name="nombre" type="text" autocomplete="name" autocapitalize="words" maxlength="80" aria-describedby="error-nombre">
+            <p class="campo__error" id="error-nombre" hidden></p>
+          </div>
+          <div class="campo">
+            <label for="s-movil">Móvil</label>
+            <input id="s-movil" name="movil" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" aria-describedby="ayuda-movil error-movil">
+            <small class="campo__ayuda" id="ayuda-movil">Con tu móvil te encontramos en el mostrador.</small>
+            <p class="campo__error" id="error-movil" hidden></p>
+          </div>
+          <div class="alta__pareja">
+            <div class="campo">
+              <label for="s-cp">Código postal</label>
+              <input id="s-cp" name="cp" type="text" inputmode="numeric" pattern="[0-9]{5}" autocomplete="postal-code" maxlength="5" aria-describedby="error-cp">
+              <p class="campo__error" id="error-cp" hidden></p>
+            </div>
+            <div class="campo">
+              <label for="s-cumple">Cumpleaños <span class="campo__opcional">(si quieres)</span></label>
+              <input id="s-cumple" name="cumple" type="date" min="1900-01-01" aria-describedby="error-cumple">
+              <p class="campo__error" id="error-cumple" hidden></p>
+            </div>
+          </div>
+
+          <fieldset class="campo alta__pasaporte">
+            <legend class="campo__etiqueta">¿Cómo quieres tu pasaporte?</legend>
+            <div class="alta__opciones">
+              <label class="opcion opcion--grande">
+                <input type="radio" name="pasaporte" value="papel" checked>
+                <span class="opcion__texto"><span class="opcion__nombre">En papel</span><span class="opcion__dir">Te lo damos en el mostrador.</span></span>
+              </label>
+              <label class="opcion opcion--grande">
+                <input type="radio" name="pasaporte" value="movil">
+                <span class="opcion__texto"><span class="opcion__nombre">En el móvil</span><span class="opcion__dir">Apple Wallet o Google Wallet</span></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="campo alta__casillas">
+            <label class="opcion opcion--casilla">
+              <input id="s-rgpd" name="rgpd" type="checkbox" value="si" aria-describedby="error-rgpd">
+              <span>He leído y acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad<span class="visualmente-oculto"> (se abre en otra pestaña)</span></a>.</span>
+            </label>
+            <p class="campo__error" id="error-rgpd" hidden></p>
+            <label class="opcion opcion--casilla">
+              <input id="s-comunicaciones" name="comunicaciones" type="checkbox" value="si">
+              <span>Quiero recibir por WhatsApp la carta del finde y la felicitación de cumpleaños <span class="campo__opcional">(si quieres)</span></span>
+            </label>
+          </div>
+
+          <p class="aviso alta__aviso" role="alert" tabindex="-1" hidden></p>
+          <button class="btn alta__enviar" type="submit">Hacerme socio</button>
+          <p class="alta__legal">Gratis y sin permanencia. Puedes darte de baja cuando quieras.</p>
+        </form>
+      </div>
     </section>
   </main>
+
+  <!-- Tarjeta de bienvenida: se enseña en el mostrador -->
+  <dialog class="bienvenida" aria-modal="true" aria-labelledby="bienvenida-titulo">
+    <article class="bienvenida__carnet">
+      <div class="bienvenida__sello sello" aria-hidden="true">Familia<br>1874</div>
+      <p class="mono bienvenida__etiqueta">Club 1874 · La Madrileña</p>
+      <h2 class="bienvenida__titulo" id="bienvenida-titulo" tabindex="-1"></h2>
+      <dl class="bienvenida__datos"></dl>
+      <p class="bienvenida__canita"></p>
+      <p class="bienvenida__texto"></p>
+      <p class="bienvenida__demo" hidden>(modo demo)</p>
+      <div class="bienvenida__acciones">
+        <button class="btn btn--sec bienvenida__listo" type="button">Listo</button>
+      </div>
+    </article>
+  </dialog>
 </body>
 </html>

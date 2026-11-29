@@ -328,55 +328,7 @@
 .club__texto .mono { margin-bottom: 1rem; color: var(--rojo); }
 .club__texto .acciones { margin-top: 1.75rem; }
 
-.pasaporte {
-  max-width: 30rem;
-  width: 100%;
-  margin-inline: auto;
-  padding: clamp(1.25rem, 3.5vw, 2rem);
-  background: #fff;
-  border: 1.5px solid var(--linea);
-  border-radius: 26px;
-  box-shadow: 0 18px 40px rgba(31, 23, 18, .08);
-}
-.pasaporte__cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-.pasaporte__titulo { margin: 0; font: 400 clamp(1.6rem, 1.3rem + 1vw, 2rem)/1.1 var(--serif); }
-.pasaporte__cuenta { margin: 0; color: var(--rojo); }
-.club__sellos {
-  --cols: 3;
-  --hueco: .75rem;
-  container-type: inline-size;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--hueco);
-  margin: 1.25rem 0 1rem;
-  padding: 0;
-  list-style: none;
-}
-/* Columnas según el ancho del pasaporte, para que los nombres midan 14 px y quepan en el círculo:
-   2 en los móviles estrechos, 3 en los normales y 4 cuando hay sitio. */
-.club__sellos li { flex: 0 0 calc((100% - (var(--cols) - 1) * var(--hueco)) / var(--cols)); max-width: 7.5rem; }
-@container (max-width: 16.5rem) { .club__sellos li { flex-basis: calc((100% - var(--hueco)) / 2); } }
-@container (min-width: 24rem) { .club__sellos li { flex-basis: calc((100% - 3 * var(--hueco)) / 4); } }
-.club__sellos .sello {
-  display: grid;
-  width: 100%;
-  padding: .45rem;
-  font-size: .78rem; /* 14 px: son los nombres de las especialidades */
-  line-height: 1.15;
-  letter-spacing: 0;
-  hyphens: none;
-  -webkit-hyphens: none;
-  overflow-wrap: normal;
-}
-.club__sellos .sello:not(.sello--vacio) { background: #fdf1f2; }
-.club__sellos li:nth-child(2) .sello { transform: rotate(6deg); }
-.club__sellos .sello--vacio { border-color: #cbb89c; color: var(--suave); } /* 6,9:1 sobre blanco */
-.pasaporte__nota { margin: 0; text-align: center; color: var(--suave); font-size: .9rem; }
-
-@media (max-width: 374px) {
-  .pasaporte { padding: 1.1rem 1rem; }
-}
+/* El pasaporte y sus sellos están en base.css (los comparte el club). */
 
 @media (min-width: 900px) {
   .club__rejilla { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
